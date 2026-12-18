@@ -1,50 +1,125 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report
+- Version change: (unversioned template) → 1.0.0
+- Source: "Constitution draft" section of Notes.md (2026-12-18)
+- Principles (all new, replacing template placeholders):
+  - I. Layered Models and Naming
+  - II. Test Integrity (NON-NEGOTIABLE)
+  - III. Explicit Handling of Messy Data
+  - IV. Local, Reproducible Builds
+  - V. Data Licensing and Attribution
+- Added sections: Agent Operating Rules; Development Workflow and Quality Gates; Governance
+- Removed sections: none
+- Follow-up TODOs: none
+-->
+
+# movie-dw-speckit Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Layered Models and Naming
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+The warehouse is a dbt project organized into four layers, each with a fixed model prefix:
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+- `raw_` (raw), `stg_` (staging), `int_` (intermediate), `mart_` (marts).
+- Dependencies MUST flow one way: staging reads only from raw; intermediate reads only from
+  staging; marts read only from intermediate or staging. No model may read from a layer at or
+  above its own, except intermediate models reading other intermediate models.
+- Every model MUST have a description, and every column MUST have a description, in its
+  `schema.yml`.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+Rationale: a strict layer order keeps cleaning logic in one place and makes lineage readable.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### II. Test Integrity (NON-NEGOTIABLE)
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+- Every model MUST have a tested primary key (`unique` and `not_null`).
+- Foreign keys between models MUST be tested with `relationships`.
+- Every rating column MUST be tested to lie between 1 and 10 (NULL allowed where Principle III
+  permits it).
+- Titles MUST NOT be null in staging. Dates and ratings MAY be null in staging, but MUST be
+  `not_null` in any mart that depends on them.
+- The agent MUST NEVER weaken, skip, disable or delete a test to make it pass. A failing test is
+  fixed in the data logic, or the test change is proposed to the user with a reason and waits for
+  approval.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+Rationale: tests are the only evidence that the warehouse is correct; loosening them hides bugs.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+### III. Explicit Handling of Messy Data
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+Staging:
+
+- `\N` and empty strings MUST become NULL; string fields MUST be trimmed on both sides.
+- Each staging model MUST have exactly one row per source ID (IMDb ID or TMDB ID). Duplicates are
+  removed by a rule documented in the model's description.
+- Dates and years MUST be valid and not in the future. Invalid values become NULL and are flagged
+  in a column; rows are not silently dropped.
+- A TMDB rating of 0 with no votes means "no rating" and MUST become NULL.
+
+Intermediate:
+
+- Movies from different sources MUST be matched on IMDb ID, never on title.
+- IMDb is the source of truth for title and release year. When IMDb and TMDB disagree, the IMDb
+  value wins and the disagreement MUST be flagged.
+- Rows that fail to match MUST be reported in an unmatched model or count; they are never dropped
+  silently.
+
+Rationale: every cleaning decision is visible and auditable, so analyses can account for it.
+
+### IV. Local, Reproducible Builds
+
+- The warehouse runs on DuckDB only; no cloud services.
+- Python and dbt versions MUST be pinned with `uv`.
+- One documented command MUST rebuild the whole project from scratch (fetch, ingest, build, test).
+- Raw data lives in a gitignored folder and is fetched by scripts in the repo.
+- API keys (e.g. TMDB) MUST come from environment variables and MUST NEVER be committed.
+
+Rationale: anyone with the repo and an API key can reproduce the same warehouse on a laptop.
+
+### V. Data Licensing and Attribution
+
+- Data sources are the IMDb non-commercial datasets, TMDB and Wikidata. Adding a source requires
+  a constitution amendment.
+- Raw data MUST NEVER be committed; the repo contains download and ingestion scripts only.
+- Every source MUST be credited in the README, including the attribution TMDB requires and a note
+  that IMDb data is for personal, non-commercial use.
+
+Rationale: the project stays within the terms of each data provider.
+
+## Agent Operating Rules
+
+The coding agent MUST ask the user before it:
+
+- commits or pushes to git;
+- deletes or overwrites raw data files or the DuckDB database file;
+- adds a new dependency.
+
+The agent also MUST:
+
+- never load a full raw IMDb file into the conversation, and work from samples (e.g. `head`)
+  instead;
+- stay within the scope of the current spec, and raise out-of-scope work as a suggestion rather
+  than doing it.
+
+## Development Workflow and Quality Gates
+
+- Work proceeds through Spec Kit: specify → plan → tasks → implement. Each plan MUST include a
+  Constitution Check against Principles I–V and the Agent Operating Rules.
+- A feature is done only when `dbt build` (models and tests) passes from a clean rebuild using the
+  single documented command.
+- New models MUST ship with their `schema.yml` descriptions and tests in the same change.
+- Any deviation from a principle MUST be written down in the plan with its justification and
+  approved by the user before implementation.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+- This constitution supersedes other practices in the repo. Where a spec, plan or task conflicts
+  with it, the constitution wins until amended.
+- Amendments are made with `/speckit-constitution`, approved by the user, and recorded with a
+  version bump and an updated Last Amended date.
+- Versioning follows semantic versioning: MAJOR for removing or redefining a principle, MINOR for
+  adding a principle or section or materially expanding guidance, PATCH for clarifications and
+  wording.
+- Compliance is checked at the plan stage (Constitution Check) and again during review of each
+  change; `/speckit-analyze` flags conflicts with the constitution as critical.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-18
