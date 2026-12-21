@@ -78,7 +78,7 @@ Checked against constitution **v1.1.0** (amended 2026-12-21).
 | II. Primary keys tested | Every model has a single-column key tested `unique` + `not_null`. Multi-column grains get a concatenated key column (e.g. `movie_genre_key`), so no extra dbt package is needed. | Pass |
 | II. Relationships tested | Intermediate → staging and mart → intermediate foreign keys (`imdb_id`, `tmdb_id`) have `relationships` tests. | Pass |
 | II. Ratings between 1 and 10 | IMDb and TMDB rating columns in staging, intermediate and marts are tested with a 1–10 range test (NULL allowed in staging only). See risk R1. | Pass (with risk) |
-| II. Titles not null in staging | IMDb titles are not null. In `stg_tmdb__lookups` the TMDB title is NULL for lookups with no match, but `imdb_id` is never NULL. Allowed by the v1.1.0 exception (C2). | Pass |
+| II. Titles not null in staging | IMDb titles are not null. In `stg_tmdb_movies` the TMDB title is NULL for lookups with no match, but `imdb_id` is never NULL. Allowed by the v1.1.0 exception (C2). | Pass |
 | II. Dates/ratings not null in marts | The release year may be NULL in staging only. Intermediate excludes movies with no valid year (reason `missing_release_year`), so ratings and year are not null in every mart that depends on them. See C3. | Pass |
 | II. Never weaken tests | Recorded as a rule for implementation. A failing test is fixed in the logic or brought to the user. | Pass |
 | III. Messy data in staging | `\N`/empty → NULL and trimming are done in each staging model. Years outside 1870–current year become NULL and are flagged. TMDB rating 0 with 0 votes → NULL. | Pass |
@@ -113,7 +113,7 @@ Checked against constitution **v1.1.0** (amended 2026-12-21).
 - **C2 — Empty TMDB titles in staging (Principle II). Resolved: constitution amended to v1.1.0.** The TMDB
   raw table holds every lookup, including "not found" and "failed" ones, which have no title.
   *Decision (user, 2026-12-21)*: a staging row may have an empty title as long as it has an IMDb
-  ID. The raw TMDB table feeds one staging model, `stg_tmdb__lookups`, with one row per IMDb ID, as
+  ID. The raw TMDB table feeds one staging model, `stg_tmdb_movies`, with one row per IMDb ID, as
   your data design said. Principle II was amended on 2026-12-21 (v1.1.0) to read: "Titles MUST
   NOT be null in staging, except in rows for a source record that was looked up but not found;
   those rows MUST have a non-null IMDb ID."

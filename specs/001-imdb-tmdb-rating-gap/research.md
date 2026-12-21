@@ -51,7 +51,7 @@ alternatives that were considered. No NEEDS CLARIFICATION items remain.
 - **Edge cases**:
   - `movie_results` is empty (even if `tv_results` has a hit): status `not_found`, which leads to
     reason "no TMDB match".
-  - Several `movie_results`: fetch details for each, and let `stg_tmdb__lookups` keep one by a
+  - Several `movie_results`: fetch details for each, and let `stg_tmdb_movies` keep one by a
     documented rule (most votes, then lowest `tmdb_id`). The count is reported.
 
 ## R-04 TMDB authentication and secrets

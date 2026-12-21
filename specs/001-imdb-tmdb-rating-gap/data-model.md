@@ -7,11 +7,11 @@ column tested `unique` + `not_null`.
 ## Lineage
 
 ```text
-raw_imdb_title_basics ─► stg_imdb__titles ──┐
-raw_imdb_title_ratings ─► stg_imdb__ratings ─┴─► int_movie_scope ─┐
-raw_tmdb_lookups ──► stg_tmdb__lookups ─────────────────────────┼─► int_movie_comparison ─┬─► int_movie_genres
-raw_snapshot_manifest ─► stg_snapshot ────────────────────────────┘                         │
-                                                                                            ▼
+raw_imdb_title_basics  ─► stg_imdb_movies  ─┐
+raw_imdb_title_ratings ─► stg_imdb_ratings ─┴─► int_movie_scope ─┐
+raw_tmdb_lookups       ─► stg_tmdb_movies  ──────────────────────┼─► int_movie_comparison ─┬─► int_movie_genres
+raw_snapshot_manifest  ─► stg_snapshot     ──────────────────────┘                         │
+                                                                                           ▼
      mart_movie_gap · mart_overall_summary · mart_genre_summary · mart_decade_summary ·
      mart_dimension_summary · mart_largest_gaps · mart_excluded_movies ·
      mart_reconciliation · mart_data_quality
@@ -34,7 +34,7 @@ counts are compared with the files.
 
 Rules applied in every staging model: `\N` and `''` → NULL, both sides trimmed, explicit types.
 
-### `stg_imdb__titles`: one row per IMDb title (all types)
+### `stg_imdb_movies`: one row per IMDb title (all types)
 
 | Column | Type | Rule / test |
 |---|---|---|
@@ -51,15 +51,15 @@ Rules applied in every staging model: `\N` and `''` → NULL, both sides trimmed
 Duplicate rule: the IMDb files are unique on `tconst`. If a duplicate appears, the first row in
 file order is kept, and the rule is written in the model's description.
 
-### `stg_imdb__ratings`: one row per rated IMDb title
+### `stg_imdb_ratings`: one row per rated IMDb title
 
 | Column | Type | Rule / test |
 |---|---|---|
-| `imdb_id` | text | **PK**; `relationships` → `stg_imdb__titles.imdb_id` |
+| `imdb_id` | text | **PK**; `relationships` → `stg_imdb_movies.imdb_id` |
 | `imdb_rating` | decimal(3,1) | range 1–10 |
 | `imdb_votes` | integer | ≥ 0 |
 
-### `stg_tmdb__lookups`: one row per IMDb ID looked up
+### `stg_tmdb_movies`: one row per IMDb ID looked up
 
 One staging model for the one raw TMDB table. Under the amended Principle II (plan C2), TMDB
 columns, title included, are NULL when the lookup found nothing; `imdb_id` is never NULL.
@@ -100,7 +100,7 @@ are ranked by `imdb_votes` (descending), with ties broken by `imdb_id` (ascendin
 
 | Column | Notes |
 |---|---|
-| `imdb_id` | **PK**; `relationships` → `stg_imdb__titles` |
+| `imdb_id` | **PK**; `relationships` → `stg_imdb_movies` |
 | `scope_rank` | 1..N, unique |
 | `primary_title`, `start_year`, `runtime_minutes`, `genres_raw`, `imdb_rating`, `imdb_votes` | from IMDb |
 
@@ -109,7 +109,7 @@ are ranked by `imdb_votes` (descending), with ties broken by `imdb_id` (ascendin
 | Column | Notes |
 |---|---|
 | `imdb_id` | **PK**; `relationships` → `int_movie_scope` |
-| `tmdb_id` | nullable; `relationships` → `stg_tmdb__lookups.tmdb_id` |
+| `tmdb_id` | nullable; `relationships` → `stg_tmdb_movies.tmdb_id` |
 | `title`, `release_year` | IMDb values (IMDb wins) |
 | `decade` | `'1990s'` etc.; NULL only for excluded movies; not_null for analysed movies |
 | `tmdb_title`, `tmdb_release_year` | kept for audit |
