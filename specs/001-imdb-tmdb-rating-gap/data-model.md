@@ -1,0 +1,164 @@
+# Data Model: IMDb vs TMDB Rating Gap
+
+Phase 1 output for [plan.md](./plan.md). The design is listed layer by layer. Every model has a
+description, and every column has a description in `schema.yml` (constitution I). **PK** marks the
+column tested `unique` + `not_null`.
+
+## Lineage
+
+```text
+raw_imdb_title_basics ─► stg_imdb__titles ──┐
+raw_imdb_title_ratings ─► stg_imdb__ratings ─┴─► int_movie_scope ─┐
+raw_tmdb_lookups ──► stg_tmdb__lookups ─────────────────────────┼─► int_movie_comparison ─┬─► int_movie_genres
+raw_snapshot_manifest ─► stg_snapshot ────────────────────────────┘                         │
+                                                                                            ▼
+     mart_movie_gap · mart_overall_summary · mart_genre_summary · mart_decade_summary ·
+     mart_dimension_summary · mart_largest_gaps · mart_excluded_movies ·
+     mart_reconciliation · mart_data_quality
+```
+
+## Raw (`raw_`): files as received, every column text, no filtering
+
+| Model | Grain | Source | Notes |
+|---|---|---|---|
+| `raw_imdb_title_basics` | one row per file line | `raw/imdb/title.basics.tsv.gz` | All 9 columns as received. Tests: `tconst` not_null. The PK test lives in staging, because raw keeps duplicates if any exist. |
+| `raw_imdb_title_ratings` | one row per file line | `raw/imdb/title.ratings.tsv.gz` | `tconst`, `averageRating`, `numVotes`. |
+| `raw_tmdb_lookups` | one row per lookup attempt (JSONL line) | `raw/tmdb/lookups.jsonl` | `imdb_id`, `attempt_id` (PK), `fetched_at`, `status`, `http_status`, `error`, `find_response` (JSON), `details_responses` (JSON list). See [contracts/raw-sources.md](./contracts/raw-sources.md). |
+| `raw_snapshot_manifest` | one row | `raw/manifest.json` | `snapshot_date` (PK), IMDb download times, TMDB attempt and failure counts. |
+
+Raw models are kept complete for later specs (FR-025). Primary keys: `attempt_id` and
+`snapshot_date` are tested here. The IMDb raw models have no unique key by design; their row
+counts are compared with the files.
+
+## Staging (`stg_`): cleaned, typed, one row per source ID
+
+Rules applied in every staging model: `\N` and `''` → NULL, both sides trimmed, explicit types.
+
+### `stg_imdb__titles`: one row per IMDb title (all types)
+
+| Column | Type | Rule / test |
+|---|---|---|
+| `imdb_id` | text | **PK**. From `tconst`. |
+| `title_type` | text | not_null |
+| `primary_title` | text | **not_null** (constitution II) |
+| `original_title` | text | |
+| `is_adult` | boolean | |
+| `start_year` | integer | nullable in staging; NULL if invalid (<1870 or > the current year) |
+| `start_year_invalid_flag` | boolean | true when the raw value existed but was invalid |
+| `runtime_minutes` | integer | NULL if not a positive number |
+| `genres_raw` | text | comma list; NULL if missing |
+
+Duplicate rule: the IMDb files are unique on `tconst`. If a duplicate appears, the first row in
+file order is kept, and the rule is written in the model's description.
+
+### `stg_imdb__ratings`: one row per rated IMDb title
+
+| Column | Type | Rule / test |
+|---|---|---|
+| `imdb_id` | text | **PK**; `relationships` → `stg_imdb__titles.imdb_id` |
+| `imdb_rating` | decimal(3,1) | range 1–10 |
+| `imdb_votes` | integer | ≥ 0 |
+
+### `stg_tmdb__lookups`: one row per IMDb ID looked up
+
+One staging model for the one raw TMDB table. Under the amended Principle II (plan C2), TMDB
+columns, title included, are NULL when the lookup found nothing; `imdb_id` is never NULL.
+
+| Column | Type | Rule / test |
+|---|---|---|
+| `imdb_id` | text | **PK** |
+| `lookup_status` | text | accepted values: `found`, `not_found`, `failed` |
+| `tmdb_result_count` | integer | number of `movie_results` returned |
+| `tmdb_id` | integer | not_null where `lookup_status = 'found'` |
+| `tmdb_title` | text | not_null where `lookup_status = 'found'`; NULL otherwise (amended Principle II) |
+| `tmdb_release_date` | date | NULL if invalid or in the future; `release_date_invalid_flag` |
+| `tmdb_release_year` | integer | from the date |
+| `tmdb_rating_raw` | decimal(6,3) | from the JSON text; NULL when the rating is 0 and votes are 0 (constitution III); range 1–10 |
+| `tmdb_votes` | integer | ≥ 0 |
+| `fetched_at` | timestamp | |
+| `error` | text | for `failed` only |
+
+Duplicate rules: the latest attempt per `imdb_id` wins, ordered by `fetched_at` and then
+`attempt_id`. When TMDB returns several movies for one IMDb ID, the TMDB columns come from the one
+with the most votes, then the lowest `tmdb_id`; `tmdb_result_count > 1` is reported in
+`mart_data_quality`.
+
+Only the fields this feature uses are typed here. Everything else (credits, budget, revenue…)
+stays in `raw_tmdb_lookups`.
+
+### `stg_snapshot`: one row
+
+`snapshot_date` (**PK**, date), `tmdb_attempted`, `tmdb_failed`, `tmdb_failure_share`.
+
+## Intermediate (`int_`)
+
+### `int_movie_scope`: one row per in-scope movie (FR-001 to FR-004)
+
+Scope = `title_type = 'movie'`, joined to ratings with `imdb_votes ≥ var('min_imdb_votes')`. Movies
+are ranked by `imdb_votes` (descending), with ties broken by `imdb_id` (ascending) only. The top
+`var('scope_limit')` are kept.
+
+| Column | Notes |
+|---|---|
+| `imdb_id` | **PK**; `relationships` → `stg_imdb__titles` |
+| `scope_rank` | 1..N, unique |
+| `primary_title`, `start_year`, `runtime_minutes`, `genres_raw`, `imdb_rating`, `imdb_votes` | from IMDb |
+
+### `int_movie_comparison`: one row per in-scope movie, with the outcome
+
+| Column | Notes |
+|---|---|
+| `imdb_id` | **PK**; `relationships` → `int_movie_scope` |
+| `tmdb_id` | nullable; `relationships` → `stg_tmdb__lookups.tmdb_id` |
+| `title`, `release_year` | IMDb values (IMDb wins) |
+| `decade` | `'1990s'` etc.; NULL only for excluded movies; not_null for analysed movies |
+| `tmdb_title`, `tmdb_release_year` | kept for audit |
+| `title_mismatch_flag` | IMDb title ≠ TMDB title, compared after trim + lower-case, with original title also accepted |
+| `year_mismatch_flag` | IMDb year ≠ TMDB year |
+| `imdb_rating`, `imdb_votes` | |
+| `tmdb_rating` | decimal(3,1) = `ROUND(tmdb_rating_raw, 1)` (FR-011) |
+| `tmdb_votes` | |
+| `low_tmdb_votes_flag` | `tmdb_votes < var('tmdb_low_votes_below')` (default 100) |
+| `missing_genre_flag`, `missing_year_flag` | `missing_year_flag` leads to the `missing_release_year` exclusion |
+| `exclusion_reason` | NULL if analysed, else the first match in this order: `no_imdb_rating` → `missing_release_year` → `tmdb_lookup_failed` → `no_tmdb_match` → `no_tmdb_rating` → `too_few_tmdb_votes` (votes < `var('tmdb_exclude_below_votes')`, default 1). Accepted values tested. |
+| `is_analysed` | `exclusion_reason IS NULL` |
+| `signed_gap` | decimal(3,1) = `imdb_rating − tmdb_rating`; analysed only |
+| `absolute_gap` | `ABS(signed_gap)` |
+| `rating_band`, `imdb_votes_band`, `tmdb_votes_band`, `runtime_band` | from band vars (R-10) |
+| `snapshot_date` | from `stg_snapshot` |
+
+### `int_movie_genres`: one row per analysed movie and genre (FR-017)
+
+| Column | Notes |
+|---|---|
+| `movie_genre_key` | **PK** = `imdb_id \|\| '\|' \|\| genre` |
+| `imdb_id` | `relationships` → `int_movie_comparison` |
+| `genre` | from splitting `genres_raw` on `,`; `'Unknown'` when the genre is missing |
+| `signed_gap`, `absolute_gap` | copied |
+
+## Marts (`mart_`): exactly what the analyst receives
+
+Every mart carries `snapshot_date` (not_null). Columns are listed in
+[contracts/marts.md](./contracts/marts.md).
+
+| Mart | Grain / PK | Reads | Covers |
+|---|---|---|---|
+| `mart_movie_gap` | `imdb_id` | `int_movie_comparison` (analysed only) | FR-015. Ratings, `release_year` and `decade` not_null. |
+| `mart_overall_summary` | `snapshot_date` (one row) | `int_movie_comparison` | FR-016 |
+| `mart_genre_summary` | `genre` | `int_movie_genres` | FR-017, FR-020, FR-014 |
+| `mart_decade_summary` | `decade` | `int_movie_comparison` | FR-018, FR-020, FR-014 |
+| `mart_dimension_summary` | `dimension_group_key` = `dimension \|\| '\|' \|\| band` | `int_movie_comparison` | FR-019, FR-020 |
+| `mart_largest_gaps` | `gap_rank_key` = `direction \|\| '\|' \|\| rank` | `int_movie_comparison` | FR-019 (top 20 per direction, a var) |
+| `mart_excluded_movies` | `imdb_id` | `int_movie_comparison` (excluded only) | FR-021 |
+| `mart_reconciliation` | `snapshot_date` (one row) | `int_movie_scope`, `int_movie_comparison` | FR-022 |
+| `mart_data_quality` | `check_name` | intermediate models, `stg_snapshot` | FR-023, FR-024 |
+
+Summary groups have `is_small_group = movie_count < var('small_group_below')` (default 30).
+
+## Lifecycle of a snapshot
+
+```text
+(none) ──rebuild──► next/ [fetching] ──fetch ok──► next/ [building] ──dbt build + export + report ok──► current/
+                       │                               │
+                       └──>5% failed / error───────────┴──► next/ kept (resumable); current/ untouched
+```

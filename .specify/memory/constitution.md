@@ -1,15 +1,15 @@
 <!--
 Sync Impact Report
-- Version change: (unversioned template) → 1.0.0
-- Source: "Constitution draft" section of Notes.md (2026-12-18)
-- Principles (all new, replacing template placeholders):
-  - I. Layered Models and Naming
-  - II. Test Integrity (NON-NEGOTIABLE)
-  - III. Explicit Handling of Messy Data
-  - IV. Local, Reproducible Builds
-  - V. Data Licensing and Attribution
-- Added sections: Agent Operating Rules; Development Workflow and Quality Gates; Governance
+- Version change: 1.0.0 → 1.1.0 (MINOR: one rule narrowed with an explicit exception; no principle
+  removed or redefined)
+- Modified principles:
+  - II. Test Integrity (NON-NEGOTIABLE): "Titles MUST NOT be null in staging" now allows a null
+    title in rows for a source record that was looked up but not found, provided the row has a
+    non-null IMDb ID
+- Added sections: none
 - Removed sections: none
+- Reason: approved by the user on 2026-12-21 for feature 001-imdb-tmdb-rating-gap (plan conflict C2:
+  TMDB lookups with no match have no title)
 - Follow-up TODOs: none
 -->
 
@@ -36,7 +36,9 @@ Rationale: a strict layer order keeps cleaning logic in one place and makes line
 - Foreign keys between models MUST be tested with `relationships`.
 - Every rating column MUST be tested to lie between 1 and 10 (NULL allowed where Principle III
   permits it).
-- Titles MUST NOT be null in staging. Dates and ratings MAY be null in staging, but MUST be
+- Titles MUST NOT be null in staging, except in rows for a source record that was looked up but
+  not found; those rows MUST have a non-null IMDb ID. Dates and ratings MAY be null in staging,
+  but MUST be
   `not_null` in any mart that depends on them.
 - The agent MUST NEVER weaken, skip, disable or delete a test to make it pass. A failing test is
   fixed in the data logic, or the test change is proposed to the user with a reason and waits for
@@ -122,4 +124,4 @@ The agent also MUST:
 - Compliance is checked at the plan stage (Constitution Check) and again during review of each
   change; `/speckit-analyze` flags conflicts with the constitution as critical.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-18
+**Version**: 1.1.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-21

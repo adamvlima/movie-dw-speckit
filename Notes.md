@@ -56,3 +56,15 @@
 - Commands are skills with hyphens: /speckit-constitution, not the dotted form in older docs
 - Only .claude/ and .specify/ were added; nothing dbt-related
 - Decided awards will be a second feature, sourced from Wikidata instead of scraping Wikipedia
+
+### 2026-12-18 - Decisions before the first spec
+- Constitution v1.0.0 was generated from my notes without me passing any input; the agent found NOTES.md on its own
+- Dropped MovieLens: IMDb + TMDB only, joined on IMDb ID (not title)
+- IMDb is the source of truth when sources disagree
+- First spec = thin slice (IMDb vs TMDB ratings, genres, decades); actors, directors and awards come as later specs
+- Movie scope (type + minimum votes) is defined once and reused by every later spec
+
+### 2026-12-21 - Constitution v1.1.0
+- Changed: staging titles may be null if the source record was looked up but not found, as long as the row has an IMDb ID
+- Why: TMDB lookups with no match have no title, and I wanted one TMDB staging model, not two
+- Why 1.1.0 (minor): one rule narrowed with an exception; no principle removed or redefined
