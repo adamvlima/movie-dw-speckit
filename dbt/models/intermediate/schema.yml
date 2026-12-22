@@ -1,0 +1,172 @@
+version: 2
+
+# Intermediate: scope, TMDB join, exclusions and gaps. Tests follow data-model.md.
+
+models:
+  - name: int_movie_scope
+    description: >
+      One row per in-scope movie (FR-001 to FR-004), the single shared scope definition:
+      IMDb feature films (title_type = 'movie') with at least var('min_imdb_votes') votes,
+      ranked by IMDb votes (descending) with ties broken by imdb_id (ascending) only; the top
+      var('scope_limit') are kept.
+    columns:
+      - name: imdb_id
+        description: IMDb identifier of the in-scope movie. Primary key; refers to stg_imdb_movies.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_imdb_movies')
+                field: imdb_id
+      - name: scope_rank
+        description: Position in the scope, 1..N, by IMDb votes then imdb_id.
+        data_tests: [unique, not_null]
+      - name: primary_title
+        description: IMDb primary title (IMDb is the source of truth for titles).
+      - name: original_title
+        description: IMDb original-language title; also accepted as a match by int_movie_comparison.title_mismatch_flag.
+      - name: start_year
+        description: IMDb release year; NULL when missing or invalid (excluded later as missing_release_year).
+      - name: start_year_invalid_flag
+        description: True when IMDb had a year that was invalid and was set to NULL.
+      - name: runtime_minutes
+        description: IMDb runtime in minutes; NULL when missing.
+      - name: genres_raw
+        description: IMDb genres as a comma-separated list; NULL when missing.
+      - name: imdb_votes
+        description: Number of IMDb votes (at least var('min_imdb_votes')).
+      - name: imdb_rating
+        description: IMDb rating, 1-10 with one decimal place.
+        data_tests: [rating_between_1_and_10]
+
+  - name: int_movie_comparison
+    description: >
+      One row per in-scope movie with its outcome. Joins int_movie_scope to stg_tmdb_movies on
+      imdb_id only (constitution III); IMDb title and year win and disagreements are flagged.
+      An analysed movie has exclusion_reason NULL and both gaps; an excluded movie has exactly
+      one reason, the first that applies in this order: no_imdb_rating, missing_release_year,
+      tmdb_lookup_failed, no_tmdb_match, no_tmdb_rating, too_few_tmdb_votes. A scope movie
+      with no lookup record counts as tmdb_lookup_failed.
+    columns:
+      - name: imdb_id
+        description: IMDb identifier. Primary key; refers to int_movie_scope.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_movie_scope')
+                field: imdb_id
+      - name: scope_rank
+        description: Position in the scope (from int_movie_scope); shown in mart_excluded_movies.
+        data_tests: [not_null]
+      - name: tmdb_id
+        description: TMDB identifier of the primary match; NULL when there is none.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_tmdb_movies')
+                field: tmdb_id
+      - name: title
+        description: IMDb primary title (IMDb wins).
+      - name: release_year
+        description: IMDb release year (IMDb wins); NULL only for movies excluded as missing_release_year.
+        data_tests:
+          - not_null:
+              config:
+                where: "is_analysed"
+      - name: decade
+        description: Calendar decade of the IMDb release year, e.g. '1990s'; NULL only when the year is missing.
+        data_tests:
+          - not_null:
+              config:
+                where: "is_analysed"
+      - name: tmdb_title
+        description: TMDB title, kept for audit of the title mismatch.
+      - name: tmdb_release_year
+        description: TMDB release year, kept for audit of the year mismatch.
+      - name: title_mismatch_flag
+        description: True only when there is a TMDB title and it matches neither the IMDb primary nor original title (after trim and lower-case); false otherwise, including when there is no TMDB title.
+        data_tests: [not_null]
+      - name: year_mismatch_flag
+        description: True only when both years are present and differ; false otherwise (a missing TMDB year is counted in invalid_tmdb_release_date).
+        data_tests: [not_null]
+      - name: genres_raw
+        description: IMDb genres as a comma-separated list; NULL when missing. Source of mart_movie_gap.genres and int_movie_genres.genre.
+      - name: runtime_minutes
+        description: IMDb runtime in minutes; NULL when missing. Source of runtime_band.
+      - name: imdb_rating
+        description: IMDb rating, 1-10.
+        data_tests:
+          - rating_between_1_and_10
+          - not_null:
+              config:
+                where: "is_analysed"
+      - name: imdb_votes
+        description: Number of IMDb votes.
+      - name: tmdb_rating
+        description: TMDB rating rounded to one decimal place, half away from zero (FR-011); NULL when there is no TMDB rating.
+        data_tests:
+          - rating_between_1_and_10
+          - not_null:
+              config:
+                where: "is_analysed"
+      - name: tmdb_votes
+        description: Number of TMDB votes; NULL when there is no TMDB match.
+      - name: low_tmdb_votes_flag
+        description: True when TMDB votes are below var('tmdb_low_votes_below') (default 100); false when there are no TMDB votes to compare.
+        data_tests: [not_null]
+      - name: missing_genre_flag
+        description: True when IMDb has no genre; such movies are grouped as 'Unknown' in the genre summary.
+      - name: missing_year_flag
+        description: True when the release year is NULL, missing or made NULL as invalid; leads to the missing_release_year exclusion.
+      - name: start_year_invalid_flag
+        description: The subset of missing_year_flag where IMDb had a year that was invalid.
+      - name: tmdb_result_count
+        description: Number of TMDB movie results for the IMDb ID; NULL when there was no successful find call.
+      - name: release_date_invalid_flag
+        description: True when the TMDB release date was invalid or in the future; NULL when there was no lookup record.
+      - name: exclusion_reason
+        description: NULL when analysed; otherwise the first reason that applies, in the fixed order (FR-021).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - no_imdb_rating
+                  - missing_release_year
+                  - tmdb_lookup_failed
+                  - no_tmdb_match
+                  - no_tmdb_rating
+                  - too_few_tmdb_votes
+      - name: is_analysed
+        description: True when the movie has no exclusion reason and is part of the analysis.
+        data_tests: [not_null]
+      - name: signed_gap
+        description: IMDb rating minus rounded TMDB rating (FR-009); positive means IMDb rates higher. Analysed movies only.
+        data_tests:
+          - not_null:
+              config:
+                where: "is_analysed"
+      - name: absolute_gap
+        description: Absolute value of signed_gap (FR-010). Analysed movies only.
+        data_tests:
+          - not_null:
+              config:
+                where: "is_analysed"
+      - name: imdb_rating_band
+        description: IMDb rating band from var('rating_bands').
+      - name: imdb_votes_band
+        description: IMDb votes band from var('imdb_votes_bands').
+      - name: tmdb_votes_band
+        description: TMDB votes band from var('tmdb_votes_bands'); NULL when there are no TMDB votes.
+      - name: runtime_band
+        description: Runtime band from var('runtime_bands'); 'Unknown' when the runtime is missing.
+      - name: snapshot_date
+        description: Snapshot date of the source data (FR-005).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_snapshot')
+                field: snapshot_date

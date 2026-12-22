@@ -197,9 +197,9 @@ marts read `int_movie_comparison`.
 
 ### Early profiling checkpoint (IMDb raw and staging, before intermediate)
 
-- [ ] T023 Profile the IMDb data before writing any intermediate model, and stop for the user's review:
+- [X] T023 Profile the IMDb data before writing any intermediate model, and stop for the user's review:
   - Download the IMDb files with `pipeline/fetch_imdb.py` into `data/next/` (no TMDB token needed). Ask first if `data/next/raw/imdb/` already has files or `data/next/warehouse.duckdb` already exists (constitution, C5).
-  - Run `MOVIE_DW_SNAPSHOT_DIR=data/next uv run dbt build --project-dir dbt --profiles-dir dbt --select +stg_imdb_movies +stg_imdb_ratings +stg_snapshot`. The TMDB models are skipped, because there are no lookups until the scope exists.
+  - Run `MOVIE_DW_SNAPSHOT_DIR=data/next uv run dbt build --project-dir dbt --profiles-dir dbt --select +stg_imdb_movies +stg_imdb_ratings +stg_snapshot --indirect-selection cautious`. The TMDB models are skipped, because there are no lookups until the scope exists.
   - Profile with DuckDB aggregate queries only, never full files or row dumps (agent rule). Cover:
     - row counts: raw vs file lines, and raw vs staging
     - counts by `title_type`
@@ -218,17 +218,17 @@ marts read `int_movie_comparison`.
 
 ### Intermediate layer
 
-- [ ] T024 Create `dbt/models/intermediate/int_movie_scope.sql`:
+- [X] T024 Create `dbt/models/intermediate/int_movie_scope.sql`:
   - `title_type = 'movie'`, joined to ratings with `imdb_votes >= var('min_imdb_votes')`
   - rank by `imdb_votes` (descending), then `imdb_id` (ascending) only, using `row_number`
   - keep `scope_rank <= var('scope_limit')`
 
   Implement data-model.md `int_movie_scope.imdb_id` (PK, `relationships` → `stg_imdb_movies`), `int_movie_scope.scope_rank` (unique), `int_movie_scope.imdb_rating` (tested with `rating_between_1_and_10`, constitution II), `int_movie_scope.original_title`, `int_movie_scope.genres_raw`, `int_movie_scope.runtime_minutes`, `int_movie_scope.start_year_invalid_flag`, and the other IMDb columns. Add the model to `dbt/models/intermediate/schema.yml`.
-- [ ] T025 Add dbt unit tests for `int_movie_scope` in `dbt/models/intermediate/unit_tests.yml`:
+- [X] T025 Add dbt unit tests for `int_movie_scope` in `dbt/models/intermediate/unit_tests.yml`:
   - ties at the limit are broken by `imdb_id` (ascending)
   - non-`movie` types and movies under the vote minimum are left out
   - fewer eligible movies than the limit → every eligible movie is in scope
-- [ ] T026 Create `dbt/models/intermediate/int_movie_comparison.sql`. It joins `int_movie_scope` to `stg_tmdb_movies` on `imdb_id` only, and `stg_snapshot` for the date. Implement these columns from data-model.md:
+- [X] T026 Create `dbt/models/intermediate/int_movie_comparison.sql`. It joins `int_movie_scope` to `stg_tmdb_movies` on `imdb_id` only, and `stg_snapshot` for the date. Implement these columns from data-model.md:
   - `int_movie_comparison.imdb_id` (PK, `relationships` → `int_movie_scope`)
   - `int_movie_comparison.scope_rank` (from `int_movie_scope`; read by `mart_excluded_movies.scope_rank`)
   - `int_movie_comparison.tmdb_id` (`relationships` → `stg_tmdb_movies.tmdb_id`)
@@ -248,7 +248,7 @@ marts read `int_movie_comparison`.
   - `int_movie_comparison.snapshot_date` (not_null, `relationships` → `stg_snapshot.snapshot_date`)
 
   Use `rating_between_1_and_10` on both `imdb_rating` and `tmdb_rating`. Test `decade` not_null where `is_analysed`. Add the model to `dbt/models/intermediate/schema.yml`.
-- [ ] T027 Add dbt unit tests for `int_movie_comparison` in `dbt/models/intermediate/unit_tests.yml`:
+- [X] T027 Add dbt unit tests for `int_movie_comparison` in `dbt/models/intermediate/unit_tests.yml`:
   - rounding boundaries: 7.25→7.3, 7.249→7.2, 7.2496→7.2, 6.95→7.0 (research R-08)
   - gap sign: 8.0/7.5 → +0.5 and 6.8/7.3 → −0.5
   - each exclusion reason, plus a movie with several reasons that gets the first one
@@ -268,6 +268,7 @@ marts read `int_movie_comparison`.
 - [ ] T029 Implement `pipeline/rebuild.py` and wire `rebuild` and `status` into `pipeline/__main__.py`, so that T028 passes:
   - steps 1–6 and 9 of contracts/cli.md: check → fetch IMDb → `dbt build --select +int_movie_scope` → fetch TMDB → failure limit → `dbt build` → swap
   - dbt runs as a subprocess: `uv run dbt build --project-dir dbt --profiles-dir dbt`, with `MOVIE_DW_SNAPSHOT_DIR=data/next` and `--vars` from the settings
+  - the partial build in step 3 adds `--indirect-selection cautious`, so tests that also depend on unselected models (e.g. `stg_tmdb_movies.imdb_id` → `stg_imdb_movies`) are not run before the TMDB lookups exist (found in T023)
   - map errors to the exit codes in contracts/cli.md
   - leave a slot between steps 6 and 9 for the delivery steps (Phase 7)
 

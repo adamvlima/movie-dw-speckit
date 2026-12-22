@@ -1,0 +1,291 @@
+unit_tests:
+
+  # ---------------------------------------------------------------- int_movie_scope (T025)
+
+  - name: scope_ties_at_limit_broken_by_imdb_id
+    description: Two movies tie at the limit; only the lower imdb_id is kept (FR-003).
+    model: int_movie_scope
+    overrides:
+      vars: {scope_limit: 2, min_imdb_votes: 1000}
+    given:
+      - input: ref('stg_imdb_movies')
+        rows:
+          - {imdb_id: tt001, title_type: movie, primary_title: A, original_title: A}
+          - {imdb_id: tt003, title_type: movie, primary_title: C, original_title: C}
+          - {imdb_id: tt002, title_type: movie, primary_title: B, original_title: B}
+      - input: ref('stg_imdb_ratings')
+        rows:
+          - {imdb_id: tt001, imdb_rating: 8.0, imdb_votes: 5000}
+          - {imdb_id: tt003, imdb_rating: 7.0, imdb_votes: 3000}
+          - {imdb_id: tt002, imdb_rating: 7.0, imdb_votes: 3000}
+    expect:
+      rows:
+        - {imdb_id: tt001, scope_rank: 1}
+        - {imdb_id: tt002, scope_rank: 2}
+
+  - name: scope_leaves_out_other_types_and_low_votes
+    description: Only feature films with at least min_imdb_votes votes are eligible (FR-001, FR-002).
+    model: int_movie_scope
+    overrides:
+      vars: {scope_limit: 1000, min_imdb_votes: 1000}
+    given:
+      - input: ref('stg_imdb_movies')
+        rows:
+          - {imdb_id: tt001, title_type: movie, primary_title: Film, original_title: Film}
+          - {imdb_id: tt002, title_type: tvMovie, primary_title: TV, original_title: TV}
+          - {imdb_id: tt003, title_type: short, primary_title: Short, original_title: Short}
+          - {imdb_id: tt004, title_type: video, primary_title: Video, original_title: Video}
+          - {imdb_id: tt005, title_type: movie, primary_title: Few, original_title: Few}
+          - {imdb_id: tt006, title_type: movie, primary_title: Edge, original_title: Edge}
+          - {imdb_id: tt007, title_type: movie, primary_title: Unrated, original_title: Unrated}
+      - input: ref('stg_imdb_ratings')
+        rows:
+          - {imdb_id: tt001, imdb_rating: 7.0, imdb_votes: 50000}
+          - {imdb_id: tt002, imdb_rating: 7.0, imdb_votes: 50000}
+          - {imdb_id: tt003, imdb_rating: 7.0, imdb_votes: 50000}
+          - {imdb_id: tt004, imdb_rating: 7.0, imdb_votes: 50000}
+          - {imdb_id: tt005, imdb_rating: 7.0, imdb_votes: 999}
+          - {imdb_id: tt006, imdb_rating: 7.0, imdb_votes: 1000}
+    expect:
+      rows:
+        - {imdb_id: tt001, scope_rank: 1}
+        - {imdb_id: tt006, scope_rank: 2}
+
+  - name: scope_fewer_eligible_than_limit
+    description: With fewer eligible movies than the limit, every eligible movie is in scope.
+    model: int_movie_scope
+    overrides:
+      vars: {scope_limit: 1000, min_imdb_votes: 1000}
+    given:
+      - input: ref('stg_imdb_movies')
+        rows:
+          - {imdb_id: tt001, title_type: movie, primary_title: A, original_title: A}
+          - {imdb_id: tt002, title_type: movie, primary_title: B, original_title: B}
+      - input: ref('stg_imdb_ratings')
+        rows:
+          - {imdb_id: tt001, imdb_rating: 6.0, imdb_votes: 2000}
+          - {imdb_id: tt002, imdb_rating: 9.0, imdb_votes: 4000}
+    expect:
+      rows:
+        - {imdb_id: tt002, scope_rank: 1, imdb_votes: 4000, imdb_rating: 9.0}
+        - {imdb_id: tt001, scope_rank: 2, imdb_votes: 2000, imdb_rating: 6.0}
+
+  # ----------------------------------------------------------- int_movie_comparison (T027)
+
+  - name: comparison_rounds_tmdb_half_away_from_zero
+    description: TMDB rating is rounded to one decimal once, half away from zero (FR-011, R-08).
+    model: int_movie_comparison
+    given:
+      - input: ref('int_movie_scope')
+        rows:
+          - {imdb_id: tt1, scope_rank: 1, primary_title: A, original_title: A, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt2, scope_rank: 2, primary_title: B, original_title: B, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt3, scope_rank: 3, primary_title: C, original_title: C, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt4, scope_rank: 4, primary_title: D, original_title: D, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+      - input: ref('stg_tmdb_movies')
+        rows:
+          - {imdb_id: tt1, lookup_status: found, tmdb_id: 1, tmdb_rating_raw: 7.25, tmdb_votes: 500}
+          - {imdb_id: tt2, lookup_status: found, tmdb_id: 2, tmdb_rating_raw: 7.249, tmdb_votes: 500}
+          - {imdb_id: tt3, lookup_status: found, tmdb_id: 3, tmdb_rating_raw: 7.2496, tmdb_votes: 500}
+          - {imdb_id: tt4, lookup_status: found, tmdb_id: 4, tmdb_rating_raw: 6.95, tmdb_votes: 500}
+      - input: ref('stg_snapshot')
+        rows:
+          - {snapshot_date: 2026-12-22}
+    expect:
+      rows:
+        - {imdb_id: tt1, tmdb_rating: 7.3, signed_gap: -0.3}
+        - {imdb_id: tt2, tmdb_rating: 7.2, signed_gap: -0.2}
+        - {imdb_id: tt3, tmdb_rating: 7.2, signed_gap: -0.2}
+        - {imdb_id: tt4, tmdb_rating: 7.0, signed_gap: 0.0}
+
+  - name: comparison_gap_sign_and_decade
+    description: Signed gap is IMDb minus TMDB; absolute gap is its size; 1994 is the 1990s (US1, US2).
+    model: int_movie_comparison
+    given:
+      - input: ref('int_movie_scope')
+        rows:
+          - {imdb_id: tt1, scope_rank: 1, primary_title: A, original_title: A, start_year: 1994, imdb_rating: 8.0, imdb_votes: 5000}
+          - {imdb_id: tt2, scope_rank: 2, primary_title: B, original_title: B, start_year: 2010, imdb_rating: 6.8, imdb_votes: 5000}
+      - input: ref('stg_tmdb_movies')
+        rows:
+          - {imdb_id: tt1, lookup_status: found, tmdb_id: 1, tmdb_rating_raw: 7.5, tmdb_votes: 500}
+          - {imdb_id: tt2, lookup_status: found, tmdb_id: 2, tmdb_rating_raw: 7.3, tmdb_votes: 500}
+      - input: ref('stg_snapshot')
+        rows:
+          - {snapshot_date: 2026-12-22}
+    expect:
+      rows:
+        - {imdb_id: tt1, signed_gap: 0.5, absolute_gap: 0.5, decade: 1990s, is_analysed: true, snapshot_date: 2026-12-22}
+        - {imdb_id: tt2, signed_gap: -0.5, absolute_gap: 0.5, decade: 2010s, is_analysed: true, snapshot_date: 2026-12-22}
+
+  - name: comparison_exclusion_reasons_in_priority_order
+    description: >
+      Each exclusion reason, and movies with several reasons getting the first in the fixed
+      order (FR-021). With the default minimum of 1, a movie with 0 votes and rating 0 has a NULL
+      raw rating from staging and gets no_tmdb_rating.
+    model: int_movie_comparison
+    given:
+      - input: ref('int_movie_scope')
+        rows:
+          - {imdb_id: tt01, scope_rank: 1, primary_title: A, original_title: A, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt02, scope_rank: 2, primary_title: B, original_title: B, start_year: null, imdb_rating: null, imdb_votes: 5000}
+          - {imdb_id: tt03, scope_rank: 3, primary_title: C, original_title: C, start_year: null, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt04, scope_rank: 4, primary_title: D, original_title: D, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt05, scope_rank: 5, primary_title: E, original_title: E, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt06, scope_rank: 6, primary_title: F, original_title: F, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt07, scope_rank: 7, primary_title: G, original_title: G, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+      - input: ref('stg_tmdb_movies')
+        rows:
+          - {imdb_id: tt01, lookup_status: found, tmdb_id: 1, tmdb_rating_raw: 7.0, tmdb_votes: 500}
+          - {imdb_id: tt02, lookup_status: failed}
+          - {imdb_id: tt03, lookup_status: failed}
+          - {imdb_id: tt04, lookup_status: failed}
+          - {imdb_id: tt05, lookup_status: not_found, tmdb_result_count: 0}
+          - {imdb_id: tt06, lookup_status: found, tmdb_id: 6, tmdb_rating_raw: null, tmdb_votes: 0}
+      - input: ref('stg_snapshot')
+        rows:
+          - {snapshot_date: 2026-12-22}
+    expect:
+      rows:
+        - {imdb_id: tt01, exclusion_reason: null, is_analysed: true}
+        - {imdb_id: tt02, exclusion_reason: no_imdb_rating, is_analysed: false}
+        - {imdb_id: tt03, exclusion_reason: missing_release_year, is_analysed: false}
+        - {imdb_id: tt04, exclusion_reason: tmdb_lookup_failed, is_analysed: false}
+        - {imdb_id: tt05, exclusion_reason: no_tmdb_match, is_analysed: false}
+        - {imdb_id: tt06, exclusion_reason: no_tmdb_rating, is_analysed: false}
+        - {imdb_id: tt07, exclusion_reason: tmdb_lookup_failed, is_analysed: false}
+
+  - name: comparison_too_few_tmdb_votes_when_minimum_raised
+    description: too_few_tmdb_votes applies only when the exclusion minimum is above 1 (FR-013).
+    model: int_movie_comparison
+    overrides:
+      vars: {tmdb_exclude_below_votes: 10}
+    given:
+      - input: ref('int_movie_scope')
+        rows:
+          - {imdb_id: tt1, scope_rank: 1, primary_title: A, original_title: A, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt2, scope_rank: 2, primary_title: B, original_title: B, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+      - input: ref('stg_tmdb_movies')
+        rows:
+          - {imdb_id: tt1, lookup_status: found, tmdb_id: 1, tmdb_rating_raw: 6.0, tmdb_votes: 5}
+          - {imdb_id: tt2, lookup_status: found, tmdb_id: 2, tmdb_rating_raw: 6.0, tmdb_votes: 10}
+      - input: ref('stg_snapshot')
+        rows:
+          - {snapshot_date: 2026-12-22}
+    expect:
+      rows:
+        - {imdb_id: tt1, exclusion_reason: too_few_tmdb_votes, signed_gap: null}
+        - {imdb_id: tt2, exclusion_reason: null, signed_gap: 1.0}
+
+  - name: comparison_low_votes_flag_at_99_and_100
+    description: Movies below tmdb_low_votes_below (default 100) are flagged but kept (FR-012).
+    model: int_movie_comparison
+    given:
+      - input: ref('int_movie_scope')
+        rows:
+          - {imdb_id: tt1, scope_rank: 1, primary_title: A, original_title: A, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt2, scope_rank: 2, primary_title: B, original_title: B, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+      - input: ref('stg_tmdb_movies')
+        rows:
+          - {imdb_id: tt1, lookup_status: found, tmdb_id: 1, tmdb_rating_raw: 6.0, tmdb_votes: 99}
+          - {imdb_id: tt2, lookup_status: found, tmdb_id: 2, tmdb_rating_raw: 6.0, tmdb_votes: 100}
+      - input: ref('stg_snapshot')
+        rows:
+          - {snapshot_date: 2026-12-22}
+    expect:
+      rows:
+        - {imdb_id: tt1, low_tmdb_votes_flag: true, is_analysed: true}
+        - {imdb_id: tt2, low_tmdb_votes_flag: false, is_analysed: true}
+
+  - name: comparison_mismatch_flags
+    description: >
+      IMDb title and year win; a TMDB title matching only the IMDb original title is not a
+      mismatch; a NULL TMDB year is not a year mismatch; differing years are (FR-008).
+    model: int_movie_comparison
+    given:
+      - input: ref('int_movie_scope')
+        rows:
+          - {imdb_id: tt1, scope_rank: 1, primary_title: The Lives of Others, original_title: Das Leben der Anderen, start_year: 2006, imdb_rating: 8.4, imdb_votes: 5000}
+          - {imdb_id: tt2, scope_rank: 2, primary_title: Same, original_title: Same, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt3, scope_rank: 3, primary_title: Other, original_title: Other, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt4, scope_rank: 4, primary_title: Gone, original_title: Gone, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+      - input: ref('stg_tmdb_movies')
+        rows:
+          - {imdb_id: tt1, lookup_status: found, tmdb_id: 1, tmdb_title: " das leben der anderen ", tmdb_release_year: 2006, tmdb_rating_raw: 8.0, tmdb_votes: 500}
+          - {imdb_id: tt2, lookup_status: found, tmdb_id: 2, tmdb_title: Same, tmdb_release_year: null, tmdb_rating_raw: 7.0, tmdb_votes: 500}
+          - {imdb_id: tt3, lookup_status: found, tmdb_id: 3, tmdb_title: Different, tmdb_release_year: 2001, tmdb_rating_raw: 7.0, tmdb_votes: 500}
+          - {imdb_id: tt4, lookup_status: not_found}
+      - input: ref('stg_snapshot')
+        rows:
+          - {snapshot_date: 2026-12-22}
+    expect:
+      rows:
+        - {imdb_id: tt1, title: The Lives of Others, release_year: 2006, title_mismatch_flag: false, year_mismatch_flag: false}
+        - {imdb_id: tt2, title: Same, release_year: 2000, title_mismatch_flag: false, year_mismatch_flag: false}
+        - {imdb_id: tt3, title: Other, release_year: 2000, title_mismatch_flag: true, year_mismatch_flag: true}
+        - {imdb_id: tt4, title: Gone, release_year: 2000, title_mismatch_flag: false, year_mismatch_flag: false}
+
+  - name: comparison_band_edges
+    description: >
+      Band assignment at each edge for all four band columns, with the bands chosen after
+      profiling (research R-10 update) set explicitly so the test checks the logic, not the
+      current settings. Min is inclusive, max exclusive; a missing runtime is 'Unknown'.
+    model: int_movie_comparison
+    overrides:
+      vars:
+        rating_bands:
+          - {label: "<6.5", min: null, max: 6.5}
+          - {label: "6.5-6.9", min: 6.5, max: 7.0}
+          - {label: "7.0-7.4", min: 7.0, max: 7.5}
+          - {label: "7.5-7.9", min: 7.5, max: 8.0}
+          - {label: "8.0+", min: 8.0, max: null}
+        imdb_votes_bands:
+          - {label: "<350k", min: null, max: 350000}
+          - {label: "350k-499k", min: 350000, max: 500000}
+          - {label: "500k-749k", min: 500000, max: 750000}
+          - {label: "750k-999k", min: 750000, max: 1000000}
+          - {label: "1M+", min: 1000000, max: null}
+        tmdb_votes_bands:
+          - {label: "<1k", min: null, max: 1000}
+          - {label: "1k-4.9k", min: 1000, max: 5000}
+          - {label: "5k-9.9k", min: 5000, max: 10000}
+          - {label: "10k+", min: 10000, max: null}
+        runtime_bands:
+          - {label: "<90", min: null, max: 90}
+          - {label: "90-119", min: 90, max: 120}
+          - {label: "120-149", min: 120, max: 150}
+          - {label: "150+", min: 150, max: null}
+    given:
+      - input: ref('int_movie_scope')
+        rows:
+          - {imdb_id: tt1, scope_rank: 1, primary_title: A, original_title: A, start_year: 2000, imdb_rating: 6.4, imdb_votes: 349999, runtime_minutes: null}
+          - {imdb_id: tt2, scope_rank: 2, primary_title: B, original_title: B, start_year: 2000, imdb_rating: 6.5, imdb_votes: 350000, runtime_minutes: 89}
+          - {imdb_id: tt3, scope_rank: 3, primary_title: C, original_title: C, start_year: 2000, imdb_rating: 6.9, imdb_votes: 499999, runtime_minutes: 90}
+          - {imdb_id: tt4, scope_rank: 4, primary_title: D, original_title: D, start_year: 2000, imdb_rating: 7.0, imdb_votes: 500000, runtime_minutes: 119}
+          - {imdb_id: tt5, scope_rank: 5, primary_title: E, original_title: E, start_year: 2000, imdb_rating: 7.4, imdb_votes: 749999, runtime_minutes: 120}
+          - {imdb_id: tt6, scope_rank: 6, primary_title: F, original_title: F, start_year: 2000, imdb_rating: 7.5, imdb_votes: 750000, runtime_minutes: 149}
+          - {imdb_id: tt7, scope_rank: 7, primary_title: G, original_title: G, start_year: 2000, imdb_rating: 7.9, imdb_votes: 999999, runtime_minutes: 150}
+          - {imdb_id: tt8, scope_rank: 8, primary_title: H, original_title: H, start_year: 2000, imdb_rating: 8.0, imdb_votes: 1000000, runtime_minutes: 242}
+      - input: ref('stg_tmdb_movies')
+        rows:
+          - {imdb_id: tt1, lookup_status: found, tmdb_id: 1, tmdb_rating_raw: 7.0, tmdb_votes: 999}
+          - {imdb_id: tt2, lookup_status: found, tmdb_id: 2, tmdb_rating_raw: 7.0, tmdb_votes: 1000}
+          - {imdb_id: tt3, lookup_status: found, tmdb_id: 3, tmdb_rating_raw: 7.0, tmdb_votes: 4999}
+          - {imdb_id: tt4, lookup_status: found, tmdb_id: 4, tmdb_rating_raw: 7.0, tmdb_votes: 5000}
+          - {imdb_id: tt5, lookup_status: found, tmdb_id: 5, tmdb_rating_raw: 7.0, tmdb_votes: 9999}
+          - {imdb_id: tt6, lookup_status: found, tmdb_id: 6, tmdb_rating_raw: 7.0, tmdb_votes: 10000}
+          - {imdb_id: tt7, lookup_status: found, tmdb_id: 7, tmdb_rating_raw: 7.0, tmdb_votes: 10000}
+          - {imdb_id: tt8, lookup_status: found, tmdb_id: 8, tmdb_rating_raw: 7.0, tmdb_votes: 10000}
+      - input: ref('stg_snapshot')
+        rows:
+          - {snapshot_date: 2026-12-22}
+    expect:
+      rows:
+        - {imdb_id: tt1, imdb_rating_band: "<6.5", imdb_votes_band: "<350k", tmdb_votes_band: "<1k", runtime_band: Unknown}
+        - {imdb_id: tt2, imdb_rating_band: "6.5-6.9", imdb_votes_band: "350k-499k", tmdb_votes_band: "1k-4.9k", runtime_band: "<90"}
+        - {imdb_id: tt3, imdb_rating_band: "6.5-6.9", imdb_votes_band: "350k-499k", tmdb_votes_band: "1k-4.9k", runtime_band: "90-119"}
+        - {imdb_id: tt4, imdb_rating_band: "7.0-7.4", imdb_votes_band: "500k-749k", tmdb_votes_band: "5k-9.9k", runtime_band: "90-119"}
+        - {imdb_id: tt5, imdb_rating_band: "7.0-7.4", imdb_votes_band: "500k-749k", tmdb_votes_band: "5k-9.9k", runtime_band: "120-149"}
+        - {imdb_id: tt6, imdb_rating_band: "7.5-7.9", imdb_votes_band: "750k-999k", tmdb_votes_band: "10k+", runtime_band: "120-149"}
+        - {imdb_id: tt7, imdb_rating_band: "7.5-7.9", imdb_votes_band: "750k-999k", tmdb_votes_band: "10k+", runtime_band: "150+"}
+        - {imdb_id: tt8, imdb_rating_band: "8.0+", imdb_votes_band: "1M+", tmdb_votes_band: "10k+", runtime_band: "150+"}

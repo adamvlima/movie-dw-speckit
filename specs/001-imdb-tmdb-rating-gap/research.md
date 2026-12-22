@@ -151,6 +151,11 @@ alternatives that were considered. No NEEDS CLARIFICATION items remain.
   - Runtime: `<90`, `90–119`, `120–149`, `150+` minutes, plus `Unknown`
 - **Rationale**: The spec puts off the band choice until profiling. Having vars means the bands can
   change without changing models.
+- **Update after profiling (T023, user 2026-12-22)**: the starting IMDb bands didn't fit the top
+  1,000 (every movie has over 261k votes; `<6.0` held 25 movies). Now:
+  - IMDb rating: `<6.5`, `6.5–6.9`, `7.0–7.4`, `7.5–7.9`, `8.0+`
+  - IMDb votes: `<350k`, `350k–499k`, `500k–749k`, `750k–999k`, `1M+`
+  - Runtime unchanged; TMDB votes reviewed in T051. See [profiling.md](./profiling.md).
 
 ## R-11 Report generation
 
