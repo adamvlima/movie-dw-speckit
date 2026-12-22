@@ -6,6 +6,9 @@ The single documented entry point (constitution IV) is:
 uv run python -m pipeline rebuild [--fresh] [--var KEY=VALUE ...]
 ```
 
+`rebuild --fresh` is the from-scratch rebuild required by constitution IV: it discards any
+unfinished `data/next/` and runs every step. Plain `rebuild` resumes an unfinished snapshot.
+
 ## Environment
 
 | Variable | Required | Meaning |

@@ -54,7 +54,7 @@ Ties are ranked by `imdb_id` (ascending).
 
 ## `mart_excluded_movies` (FR-021)
 
-`imdb_id` (PK), `title`, `release_year` (nullable), `scope_rank`, `imdb_votes`, `exclusion_reason`
+`imdb_id` (PK), `title`, `release_year` (nullable: this mart doesn't depend on the year, plan A1), `scope_rank`, `imdb_votes`, `exclusion_reason`
 (`no_imdb_rating`, `missing_release_year`, `tmdb_lookup_failed`, `no_tmdb_match`, `no_tmdb_rating`, `too_few_tmdb_votes`),
 `tmdb_id` (nullable), `tmdb_votes` (nullable), `snapshot_date`.
 
@@ -70,6 +70,7 @@ per exclusion reason: `excluded_no_imdb_rating`, `excluded_missing_release_year`
 `check_name` (PK), `affected_count`, `handling`, `snapshot_date`. The checks are:
 
 - `missing_genre`
+- `shared_tmdb_id` (analysed movies whose TMDB ID is also used by another in-scope IMDb ID; kept and reported)
 - `missing_year`
 - `invalid_imdb_year`
 - `title_mismatch`

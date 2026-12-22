@@ -54,6 +54,9 @@ Rules:
 
 ## `manifest.json`
 
+The manifest is written with every key as soon as a snapshot starts. Counts start at 0 and
+`tmdb_failure_share` at 0.0, so `stg_snapshot` can be built before any TMDB lookup.
+
 ```json
 {
   "snapshot_date": "2026-12-21",

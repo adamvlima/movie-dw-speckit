@@ -68,3 +68,8 @@
 - Changed: staging titles may be null if the source record was looked up but not found, as long as the row has an IMDb ID
 - Why: TMDB lookups with no match have no title, and I wanted one TMDB staging model, not two
 - Why 1.1.0 (minor): one rule narrowed with an exception; no principle removed or redefined
+
+### 2026-12-22 - Constitution v2.0.0
+- Changed: raw models are a plain copy of the source with no data tests; testing (keys, relationships, 1-10 ratings) starts at staging
+- Why: raw should mirror what arrives; our work and checks begin in staging (came from /speckit-analyze findings C1, C2)
+- Why 2.0.0 (major): Principle II redefined; raw tests that v1.1.0 required are now forbidden, so not backward compatible

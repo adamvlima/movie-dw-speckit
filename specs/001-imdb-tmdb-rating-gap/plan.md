@@ -68,18 +68,20 @@ TMDB step makes about 2 requests per in-scope movie (about 2,000 in total).
 
 ## Constitution Check
 
-Checked against constitution **v1.1.0** (amended 2026-12-21).
+Checked against constitution **v2.0.0** (amended 2026-12-22). v2.0.0 makes raw models a plain
+copy of the source with no data tests; testing starts at staging.
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
 | Principle / rule | How the plan meets it | Status |
 |---|---|---|
 | I. Layers and naming | dbt models use `raw_`, `stg_`, `int_` and `mart_` prefixes. Staging reads only raw models; intermediate reads staging (and other intermediate models); marts read intermediate. Every model and column has a description in `schema.yml`. | Pass |
-| II. Primary keys tested | Every model has a single-column key tested `unique` + `not_null`. Multi-column grains get a concatenated key column (e.g. `movie_genre_key`), so no extra dbt package is needed. | Pass |
-| II. Relationships tested | Intermediate → staging and mart → intermediate foreign keys (`imdb_id`, `tmdb_id`) have `relationships` tests. | Pass |
-| II. Ratings between 1 and 10 | IMDb and TMDB rating columns in staging, intermediate and marts are tested with a 1–10 range test (NULL allowed in staging only). See risk R1. | Pass (with risk) |
-| II. Titles not null in staging | IMDb titles are not null. In `stg_tmdb_movies` the TMDB title is NULL for lookups with no match, but `imdb_id` is never NULL. Allowed by the v1.1.0 exception (C2). | Pass |
-| II. Dates/ratings not null in marts | The release year may be NULL in staging only. Intermediate excludes movies with no valid year (reason `missing_release_year`), so ratings and year are not null in every mart that depends on them. See C3. | Pass |
+| II. Raw models carry no data tests | Raw models only read the files and get descriptions; no keys, ranges or accepted values are tested there (v2.0.0). | Pass |
+| II. Primary keys tested | Every staging, intermediate and mart model has a single-column key tested `unique` + `not_null`. Multi-column grains get a concatenated key column (e.g. `movie_genre_key`), so no extra dbt package is needed. | Pass |
+| II. Relationships tested | Every staging → staging, intermediate → staging and mart → intermediate foreign key (`imdb_id`, `tmdb_id`) has a `relationships` test, including `mart_excluded_movies.imdb_id` and `mart_largest_gaps.imdb_id`. | Pass |
+| II. Ratings between 1 and 10 | Every IMDb and TMDB rating column in staging, intermediate and marts, `mart_largest_gaps` included, is tested with a 1–10 range test (NULL allowed in staging only). Raw text ratings are not tested (v2.0.0). See risk R1. | Pass (with risk) |
+| II. Titles not null in staging | IMDb `primary_title` and `original_title` are not null. In `stg_tmdb_movies` the TMDB title is NULL for lookups with no match, but `imdb_id` is never NULL. Allowed by the v1.1.0 exception (C2). | Pass |
+| II. Dates/ratings not null in marts | The release year may be NULL in staging only. Intermediate excludes movies with no valid year (reason `missing_release_year`), so ratings and year are not null in every mart that depends on them, `mart_largest_gaps` included. `mart_excluded_movies.release_year` may be NULL, because that mart doesn't depend on the year (A1). See C3. | Pass |
 | II. Never weaken tests | Recorded as a rule for implementation. A failing test is fixed in the logic or brought to the user. | Pass |
 | III. Messy data in staging | `\N`/empty → NULL and trimming are done in each staging model. Years outside 1870–current year become NULL and are flagged. TMDB rating 0 with 0 votes → NULL. | Pass |
 | III. One row per source ID | Staging removes duplicates with documented rules (C1). Raw keeps every row. | Pass after C1 |
@@ -131,20 +133,26 @@ Checked against constitution **v1.1.0** (amended 2026-12-21).
   had five marts. The spec also needs the other-dimension summaries and largest gaps (FR-019), the
   reconciliation (FR-022) and the data-quality report (FR-023, FR-024). The plan adds
   `mart_dimension_summary`, `mart_largest_gaps`, `mart_reconciliation` and `mart_data_quality`.
+- **A1 — Release year in the excluded report (Principle II). Decided.** `mart_excluded_movies`
+  lists movies excluded for any reason, including `missing_release_year`. It shows the year but
+  doesn't depend on it, so `release_year` may be NULL there. Its column description says so. Every
+  mart that does depend on the year tests it `not_null`.
 - **R1 — Risk: TMDB ratings below 1.** TMDB ratings can range from 0 to 10. A movie with a few votes
   could average below 1, which would fail the 1–10 test. This is very unlikely among the 1,000
   most-voted films. If it happens, the test is not loosened: it goes to the user per Principle II.
 
-**Gate result**: Passes. C1 to C6 are all settled, and R1 is a risk to watch, not a conflict.
+**Gate result**: Passes against v2.0.0. C1 to C6 and A1 are all settled, and R1 is a risk to
+watch, not a conflict. The /speckit-analyze findings of 2026-12-22 are resolved in tasks.md,
+data-model.md and the contracts.
 
 ### Re-check after Phase 1 design
 
 The data model ([data-model.md](./data-model.md)) and contracts ([contracts/](./contracts/)) were
 re-checked against every row above:
 
-- Every model has a tested key.
+- Every staging, intermediate and mart model has a tested key; raw models carry no data tests.
 - Every model reads only from allowed layers.
-- Every rating column has a range test.
+- Every rating column from staging onward has a range test.
 - No open items remain.
 
 No new conflicts.
@@ -188,9 +196,13 @@ pipeline/                 # standalone Python ingestion + delivery
 └── build_report.py       # marts → one HTML report with charts (separate, removable step)
 
 tests/                    # pytest
+├── conftest.py
 ├── test_tmdb_client.py
 ├── test_fetch_tmdb.py
-└── test_snapshot.py
+├── test_snapshot.py
+├── test_rebuild.py
+├── test_export_csv.py
+└── test_dbt_docs.py
 
 dbt/                      # dbt project (DuckDB adapter)
 ├── dbt_project.yml       # vars: scope limit, thresholds, bands

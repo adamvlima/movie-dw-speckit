@@ -1,15 +1,22 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 → 1.1.0 (MINOR: one rule narrowed with an explicit exception; no principle
-  removed or redefined)
+- Version change: 1.1.0 → 2.0.0 (MAJOR: Principle II redefined; three rules no longer apply to
+  raw models, and raw models are now forbidden from carrying data tests, which is backward
+  incompatible with raw tests that v1.1.0 required)
 - Modified principles:
-  - II. Test Integrity (NON-NEGOTIABLE): "Titles MUST NOT be null in staging" now allows a null
-    title in rows for a source record that was looked up but not found, provided the row has a
-    non-null IMDb ID
+  - II. Test Integrity (NON-NEGOTIABLE):
+    - added: raw models are a copy of the source with no data tests; testing starts at staging;
+      raw models still need descriptions (Principle I)
+    - primary-key rule now covers staging, intermediate and mart models only
+    - relationships rule now covers foreign keys between staging, intermediate and mart models
+    - rating 1–10 rule now covers staging, intermediate and mart models only
+    - wording fix: joined a broken line in the dates/ratings rule (no change in meaning)
 - Added sections: none
 - Removed sections: none
-- Reason: approved by the user on 2026-12-21 for feature 001-imdb-tmdb-rating-gap (plan conflict C2:
-  TMDB lookups with no match have no title)
+- Reason: approved by the user on 2026-12-22 after /speckit-analyze findings C1 and C2 for feature
+  001-imdb-tmdb-rating-gap
+- Earlier amendment: 1.0.0 → 1.1.0 (2026-12-21) allowed null staging titles for looked-up records
+  that were not found, provided the row has an IMDb ID
 - Follow-up TODOs: none
 -->
 
@@ -32,14 +39,17 @@ Rationale: a strict layer order keeps cleaning logic in one place and makes line
 
 ### II. Test Integrity (NON-NEGOTIABLE)
 
-- Every model MUST have a tested primary key (`unique` and `not_null`).
-- Foreign keys between models MUST be tested with `relationships`.
-- Every rating column MUST be tested to lie between 1 and 10 (NULL allowed where Principle III
-  permits it).
+- Raw models are a copy of the source as received and carry no data tests; data testing starts
+  at staging. Raw models still need descriptions (Principle I).
+- Every staging, intermediate and mart model MUST have a tested primary key (`unique` and
+  `not_null`).
+- Foreign keys between staging, intermediate and mart models MUST be tested with
+  `relationships`.
+- Every rating column in staging, intermediate and mart models MUST be tested to lie between 1
+  and 10 (NULL allowed where Principle III permits it).
 - Titles MUST NOT be null in staging, except in rows for a source record that was looked up but
   not found; those rows MUST have a non-null IMDb ID. Dates and ratings MAY be null in staging,
-  but MUST be
-  `not_null` in any mart that depends on them.
+  but MUST be `not_null` in any mart that depends on them.
 - The agent MUST NEVER weaken, skip, disable or delete a test to make it pass. A failing test is
   fixed in the data logic, or the test change is proposed to the user with a reason and waits for
   approval.
@@ -124,4 +134,4 @@ The agent also MUST:
 - Compliance is checked at the plan stage (Constitution Check) and again during review of each
   change; `/speckit-analyze` flags conflicts with the constitution as critical.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-21
+**Version**: 2.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-22

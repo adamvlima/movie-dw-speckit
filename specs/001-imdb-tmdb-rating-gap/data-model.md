@@ -17,18 +17,19 @@ raw_snapshot_manifest  ─► stg_snapshot     ───────────
      mart_reconciliation · mart_data_quality
 ```
 
-## Raw (`raw_`): files as received, every column text, no filtering
+## Raw (`raw_`): files as received, every column text, no filtering, no data tests
 
 | Model | Grain | Source | Notes |
 |---|---|---|---|
-| `raw_imdb_title_basics` | one row per file line | `raw/imdb/title.basics.tsv.gz` | All 9 columns as received. Tests: `tconst` not_null. The PK test lives in staging, because raw keeps duplicates if any exist. |
+| `raw_imdb_title_basics` | one row per file line | `raw/imdb/title.basics.tsv.gz` | All 9 columns as received. |
 | `raw_imdb_title_ratings` | one row per file line | `raw/imdb/title.ratings.tsv.gz` | `tconst`, `averageRating`, `numVotes`. |
-| `raw_tmdb_lookups` | one row per lookup attempt (JSONL line) | `raw/tmdb/lookups.jsonl` | `imdb_id`, `attempt_id` (PK), `fetched_at`, `status`, `http_status`, `error`, `find_response` (JSON), `details_responses` (JSON list). See [contracts/raw-sources.md](./contracts/raw-sources.md). |
-| `raw_snapshot_manifest` | one row | `raw/manifest.json` | `snapshot_date` (PK), IMDb download times, TMDB attempt and failure counts. |
+| `raw_tmdb_lookups` | one row per lookup attempt (JSONL line) | `raw/tmdb/lookups.jsonl` | `imdb_id`, `attempt_id`, `fetched_at`, `status`, `http_status`, `error`, `find_response` (JSON), `details_responses` (JSON list). See [contracts/raw-sources.md](./contracts/raw-sources.md). |
+| `raw_snapshot_manifest` | one row | `raw/manifest.json` | `snapshot_date`, IMDb download times, TMDB attempt and failure counts. |
 
-Raw models are kept complete for later specs (FR-025). Primary keys: `attempt_id` and
-`snapshot_date` are tested here. The IMDb raw models have no unique key by design; their row
-counts are compared with the files.
+Raw models are kept complete for later specs (FR-025). They are a copy of the source and carry
+no data tests (constitution v2.0.0, Principle II): primary keys, relationships, ranges and
+accepted values are tested from staging onward. Raw models and columns still get descriptions
+(Principle I). Raw row counts are compared with the files during profiling (T023).
 
 ## Staging (`stg_`): cleaned, typed, one row per source ID
 
@@ -41,7 +42,7 @@ Rules applied in every staging model: `\N` and `''` → NULL, both sides trimmed
 | `imdb_id` | text | **PK**. From `tconst`. |
 | `title_type` | text | not_null |
 | `primary_title` | text | **not_null** (constitution II) |
-| `original_title` | text | |
+| `original_title` | text | **not_null** (constitution II) |
 | `is_adult` | boolean | |
 | `start_year` | integer | nullable in staging; NULL if invalid (<1870 or > the current year) |
 | `start_year_invalid_flag` | boolean | true when the raw value existed but was invalid |
@@ -124,7 +125,7 @@ are ranked by `imdb_votes` (descending), with ties broken by `imdb_id` (ascendin
 | `is_analysed` | `exclusion_reason IS NULL` |
 | `signed_gap` | decimal(3,1) = `imdb_rating − tmdb_rating`; analysed only |
 | `absolute_gap` | `ABS(signed_gap)` |
-| `rating_band`, `imdb_votes_band`, `tmdb_votes_band`, `runtime_band` | from band vars (R-10) |
+| `imdb_rating_band`, `imdb_votes_band`, `tmdb_votes_band`, `runtime_band` | from band vars (R-10) |
 | `snapshot_date` | from `stg_snapshot` |
 
 ### `int_movie_genres`: one row per analysed movie and genre (FR-017)
@@ -149,7 +150,7 @@ Every mart carries `snapshot_date` (not_null). Columns are listed in
 | `mart_decade_summary` | `decade` | `int_movie_comparison` | FR-018, FR-020, FR-014 |
 | `mart_dimension_summary` | `dimension_group_key` = `dimension \|\| '\|' \|\| band` | `int_movie_comparison` | FR-019, FR-020 |
 | `mart_largest_gaps` | `gap_rank_key` = `direction \|\| '\|' \|\| rank` | `int_movie_comparison` | FR-019 (top 20 per direction, a var) |
-| `mart_excluded_movies` | `imdb_id` | `int_movie_comparison` (excluded only) | FR-021 |
+| `mart_excluded_movies` | `imdb_id` | `int_movie_comparison` (excluded only) | FR-021. `release_year` may be NULL: this mart lists excluded movies and doesn't depend on the year (plan A1). |
 | `mart_reconciliation` | `snapshot_date` (one row) | `int_movie_scope`, `int_movie_comparison` | FR-022 |
 | `mart_data_quality` | `check_name` | intermediate models, `stg_snapshot` | FR-023, FR-024 |
 
