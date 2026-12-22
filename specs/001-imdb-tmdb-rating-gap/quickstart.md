@@ -36,7 +36,7 @@ Expected: exit code 0. `data/current/` contains `raw/`, `warehouse.duckdb`, `out
 | V5 | Other patterns (US3) | `mart_dimension_summary.csv`, `mart_largest_gaps.csv` | 4 dimensions with bands; top 20 per direction |
 | V6 | Exclusions (US4) | `mart_excluded_movies.csv` | Every row has exactly one reason from the fixed list |
 | V7 | Same numbers in every form (SC-009) | Compare CSV row counts and the report figures with the DuckDB tables | 0 mismatches |
-| V8 | Repeatable (SC-007) | Run `dbt build` again on the same snapshot, then compare `mart_movie_gap` | Identical |
+| V8 | Repeatable (SC-007) | Copy `data/current/` to a scratch folder, run `dbt build` again with `MOVIE_DW_SNAPSHOT_DIR` pointed at the copy (never at `data/current/`), then compare `mart_movie_gap`, `mart_excluded_movies` and `mart_reconciliation` with `data/current/` | Identical: same movies, same gaps, same exclusions |
 | V9 | Scope grows with one setting (SC-006) | `MOVIE_DW_DATA_DIR=<scratch folder> uv run python -m pipeline rebuild --fresh --var scope_limit=5000` (a separate data root, so `data/current/` keeps the default snapshot; about 10,000 TMDB requests) | The scope is 5,000 and V1 still holds |
 | V10 | Failure limit and safe swap (FR-026) | `uv run pytest tests/` (simulated 5xx/429/401) | More than 5% failures → exit 3; `current/` unchanged; a re-run retries only the failed IDs; 429s are never counted |
 | V11 | Raw data kept (FR-025, SC-008) | Count rows in `raw_imdb_*` and compare with `zcat … \| wc -l` minus the header; check that `raw_tmdb_lookups` has credits and budget fields | Counts match; the fields are present |

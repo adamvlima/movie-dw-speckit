@@ -48,6 +48,9 @@ TMDB client, resuming and the snapshot swap. pytest tests are written before the
   - Never load a full IMDb file into the conversation.
   - Ask before running `rebuild --fresh`, or any `rebuild` when `data/current/` or `data/next/raw/`
     exists: both can delete or overwrite raw data and the DuckDB file (C5, constitution agent rules).
+  - Ask before any `rebuild` or direct `dbt build` that writes to an existing `warehouse.duckdb`
+    (in `data/current/` or `data/next/`): rebuilding its tables overwrites the DuckDB file
+    (constitution agent rules).
   - Ask before committing.
   - Never weaken a test to make it pass.
 
@@ -184,7 +187,7 @@ marts read `int_movie_comparison`.
   - `stg_tmdb_movies.tmdb_title`
   - `stg_tmdb_movies.tmdb_release_date` and `stg_tmdb_movies.release_date_invalid_flag`
   - `stg_tmdb_movies.tmdb_release_year`
-  - `stg_tmdb_movies.tmdb_rating_raw`
+  - `stg_tmdb_movies.tmdb_rating_raw`, tested with `rating_between_1_and_10` (constitution II)
   - `stg_tmdb_movies.tmdb_votes`, tested with `non_negative`
   - `stg_tmdb_movies.fetched_at`
   - `stg_tmdb_movies.error`
@@ -195,7 +198,7 @@ marts read `int_movie_comparison`.
 ### Early profiling checkpoint (IMDb raw and staging, before intermediate)
 
 - [ ] T023 Profile the IMDb data before writing any intermediate model, and stop for the user's review:
-  - Download the IMDb files with `pipeline/fetch_imdb.py` into `data/next/` (no TMDB token needed). Ask first if `data/next/raw/imdb/` already has files (constitution, C5).
+  - Download the IMDb files with `pipeline/fetch_imdb.py` into `data/next/` (no TMDB token needed). Ask first if `data/next/raw/imdb/` already has files or `data/next/warehouse.duckdb` already exists (constitution, C5).
   - Run `MOVIE_DW_SNAPSHOT_DIR=data/next uv run dbt build --project-dir dbt --profiles-dir dbt --select +stg_imdb_movies +stg_imdb_ratings +stg_snapshot`. The TMDB models are skipped, because there are no lookups until the scope exists.
   - Profile with DuckDB aggregate queries only, never full files or row dumps (agent rule). Cover:
     - row counts: raw vs file lines, and raw vs staging
@@ -227,6 +230,7 @@ marts read `int_movie_comparison`.
   - fewer eligible movies than the limit → every eligible movie is in scope
 - [ ] T026 Create `dbt/models/intermediate/int_movie_comparison.sql`. It joins `int_movie_scope` to `stg_tmdb_movies` on `imdb_id` only, and `stg_snapshot` for the date. Implement these columns from data-model.md:
   - `int_movie_comparison.imdb_id` (PK, `relationships` → `int_movie_scope`)
+  - `int_movie_comparison.scope_rank` (from `int_movie_scope`; read by `mart_excluded_movies.scope_rank`)
   - `int_movie_comparison.tmdb_id` (`relationships` → `stg_tmdb_movies.tmdb_id`)
   - `int_movie_comparison.title` and `int_movie_comparison.release_year` (IMDb wins)
   - `int_movie_comparison.genres_raw` and `int_movie_comparison.runtime_minutes` (from `int_movie_scope`)
@@ -258,7 +262,7 @@ marts read `int_movie_comparison`.
 
 - [ ] T028 [P] Write `tests/test_rebuild.py`, which must fail at first. Mock the step functions and the dbt subprocess, and check that:
   - steps run in the order in contracts/cli.md
-  - every failure exit code (1–4 and 6) leaves `current/` unchanged and keeps `next/`. Exit 5 is added with the delivery steps in T047.
+  - every failure exit code (1–4 and 6) leaves `current/` unchanged and keeps `next/`. Exit 5 is added with the delivery steps in T048.
   - exit 0 swaps the snapshot
   - `status` reports the snapshot date and whether there is an unfinished `next/`
 - [ ] T029 Implement `pipeline/rebuild.py` and wire `rebuild` and `status` into `pipeline/__main__.py`, so that T028 passes:
@@ -361,8 +365,9 @@ tables, so they can be changed or removed without touching Phases 1–6.
   - one CSV per mart
   - the headers match contracts/marts.md
   - row counts and values equal the tables (SC-009)
-- [ ] T045 [P] Implement `pipeline/export_csv.py`: `COPY <mart> TO '<snapshot>/output/csv/<mart>.csv' (HEADER, DELIMITER ',')` for every `mart_*` table, following research R-12.
-- [ ] T046 [P] Implement `pipeline/build_report.py`, which writes `<snapshot>/output/report.html` as one self-contained file with matplotlib PNGs embedded as base64. It contains:
+- [ ] T045 Implement `pipeline/export_csv.py` so that T044 passes: `COPY <mart> TO '<snapshot>/output/csv/<mart>.csv' (HEADER, DELIMITER ',')` for every `mart_*` table, following research R-12.
+- [ ] T046 [P] Write `tests/test_build_report.py`, which must fail at first. Build a temporary DuckDB with tiny mart tables, render the report, and check that it contains the snapshot date, the overall-summary figures and the small-group markers exactly as in the tables (SC-009).
+- [ ] T047 Implement `pipeline/build_report.py` so that T046 passes. It writes `<snapshot>/output/report.html` as one self-contained file with matplotlib PNGs embedded as base64. It contains:
   - a header with the snapshot date
   - the overall summary
   - a gap histogram
@@ -372,15 +377,13 @@ tables, so they can be changed or removed without touching Phases 1–6.
   - reconciliation and data quality
 
   Small groups are marked in every summary chart and table (genre, decade and dimension), and the snapshot date is in the header (FR-027). Follow research R-11. No network access.
-
-  Add `tests/test_build_report.py`: build a temporary DuckDB with tiny mart tables, render the report, and check that it contains the snapshot date, the overall-summary figures and the small-group markers exactly as in the tables (SC-009).
-- [ ] T047 Wire `export-csv` and `report` into `pipeline/__main__.py`, and add them as steps 7–8 in `pipeline/rebuild.py` (exit 5 on failure). Extend `tests/test_rebuild.py` to cover exit 5, and to check that removing the two steps leaves steps 1–6 and 9 working.
+- [ ] T048 Wire `export-csv` and `report` into `pipeline/__main__.py`, and add them as steps 7–8 in `pipeline/rebuild.py` (exit 5 on failure). Extend `tests/test_rebuild.py` to cover exit 5, and to check that removing the two steps leaves steps 1–6 and 9 working.
 
 ---
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T048 [P] Update `README.md` with these sections:
+- [ ] T049 [P] Update `README.md` with these sections:
   - what the project does
   - prerequisites (`uv`, `TMDB_API_TOKEN`)
   - the single rebuild command: `uv run python -m pipeline rebuild --fresh` rebuilds everything from scratch (constitution IV), while plain `rebuild` resumes an unfinished snapshot; and `--var`
@@ -388,9 +391,9 @@ tables, so they can be changed or removed without touching Phases 1–6.
   - the settings table
   - running the tests (`MOVIE_DW_SNAPSHOT_DIR=data/current`)
   - data sources and attribution: the TMDB notice "This product uses the TMDB API but is not endorsed or certified by TMDB" with the TMDB logo/link, and the IMDb note "personal and non-commercial use" (constitution V)
-- [ ] T049 [P] Add `tests/test_dbt_docs.py`. It runs `uv run dbt parse --project-dir dbt --profiles-dir dbt` with `MOVIE_DW_SNAPSHOT_DIR` set in the subprocess environment (to `data/current` when it exists, otherwise to a pytest temporary folder), because `profiles.yml` and `sources.yml` read that variable with no default. It reads `dbt/target/manifest.json`, and fails when any model, or any column of a model (compared against the built table's columns when a warehouse exists), has an empty description (constitution I).
-- [ ] T050 Run the first rebuild with every step, delivery included (the Phase 2 checkpoint ran without delivery). Ask the user first if `data/current/` exists (C5), and the user's `TMDB_API_TOKEN` is needed. Then profile the TMDB side, which T023 could not cover, with DuckDB aggregate queries only, never full files (agent rule). Cover lookup statuses, TMDB vote counts near the exclusion and low-votes limits, the TMDB votes bands, and title and year mismatches. Add the results to `specs/001-imdb-tmdb-rating-gap/profiling.md`, and propose any changes to the TMDB thresholds or bands for the user to approve. Do not change the defaults without approval.
-- [ ] T051 Run `uv run python -m pipeline rebuild --fresh` (ask first, C5) and record how long it takes against the plan's under-15-minutes goal. Then run every check in quickstart.md (V1–V11) against `data/current/`. Run V9 last and against a separate data root (`MOVIE_DW_DATA_DIR` set to a scratch folder), so the default 1,000-movie snapshot in `data/current/` is not replaced; ask the user first, because it makes about 10,000 TMDB requests. Record the results in `specs/001-imdb-tmdb-rating-gap/quickstart.md` under a dated "Validation run" note.
+- [ ] T050 [P] Add `tests/test_dbt_docs.py`. It runs `uv run dbt parse --project-dir dbt --profiles-dir dbt` with `MOVIE_DW_SNAPSHOT_DIR` set in the subprocess environment (to `data/current` when it exists, otherwise to a pytest temporary folder), because `profiles.yml` and `sources.yml` read that variable with no default. It reads `dbt/target/manifest.json`, and fails when any model, or any column of a model (compared against the built table's columns when a warehouse exists), has an empty description (constitution I).
+- [ ] T051 Run the first rebuild with every step, delivery included (the Phase 2 checkpoint ran without delivery). Ask the user first if `data/current/` exists (C5), and the user's `TMDB_API_TOKEN` is needed. Then profile the TMDB side, which T023 could not cover, with DuckDB aggregate queries only, never full files (agent rule). Cover lookup statuses, TMDB vote counts near the exclusion and low-votes limits, the TMDB votes bands, and title and year mismatches. Add the results to `specs/001-imdb-tmdb-rating-gap/profiling.md`, and propose any changes to the TMDB thresholds or bands for the user to approve. Do not change the defaults without approval.
+- [ ] T052 Run `uv run python -m pipeline rebuild --fresh` (ask first, C5) and record how long it takes against the plan's under-15-minutes goal. Then run every check in quickstart.md (V1–V11) against `data/current/`. Run V8 against a copy of the snapshot (copy `data/current/` to a scratch folder and point `MOVIE_DW_SNAPSHOT_DIR` at it), so its `dbt build` never writes to `data/current/warehouse.duckdb`. Run V9 last and against a separate data root (`MOVIE_DW_DATA_DIR` set to a scratch folder), so the default 1,000-movie snapshot in `data/current/` is not replaced; ask the user first, because it makes about 10,000 TMDB requests. Record the results in `specs/001-imdb-tmdb-rating-gap/quickstart.md` under a dated "Validation run" note.
 
 ---
 
@@ -405,7 +408,7 @@ tables, so they can be changed or removed without touching Phases 1–6.
 - **US2 (Phase 5)** and **US3 (Phase 6)**: need only Phase 2. They are independent of US1 and US4.
 - **Delivery (Phase 7)**: needs the marts it exports. It is useful after US1 and fully complete
   after US3.
-- **Polish (Phase 8)**: T048 and T049 can start any time after Phase 2. T050 and T051 need Phases
+- **Polish (Phase 8)**: T049 and T050 can start any time after Phase 2. T051 and T052 need Phases
   1–7.
 
 ### Key task dependencies
@@ -415,7 +418,7 @@ tables, so they can be changed or removed without touching Phases 1–6.
 - T023 (profiling checkpoint) ← T009, T010, T017–T020, T022; **every intermediate task (T024–T027) waits for T023 and the user's review**
 - T024 ← T019, T020, T023; T026 ← T021–T024
 - T025 ← T024; T027 ← T026; every mart ← T026 (T038 ← T037; T036 ← T030, T033)
-- T047 ← T029, T045, T046
+- T045 ← T044; T047 ← T046; T048 ← T029, T045, T047
 
 ### Story completion order
 
@@ -433,7 +436,8 @@ Setup → Foundational ─┬─► US1 (MVP) ─┐
   different files. Then T009, T012 and T014 as their tests are in place.
 - Stories: US1, US4, US2 and US3 can be built in parallel once Phase 2 is done. Within a story,
   the mart tasks share `schema.yml`, so they run one after another.
-- Delivery: T044, T045 and T046 together.
+- Delivery: T044 and T046 (the two tests) together. Then T045 and T047, each once its test is in
+  place.
 
 ## Parallel Example: Foundational
 
@@ -451,7 +455,7 @@ Task: "Create dbt/macros/test_rating_between_1_and_10.sql (T016)"
 ```bash
 Task: "US1: mart_movie_gap + mart_overall_summary (T030–T032)"
 Task: "US2: int_movie_genres + genre/decade summaries (T037–T040)"
-Task: "Delivery tests and exporters (T044–T046)"
+Task: "Delivery tests (T044, T046), then exporters (T045, T047)"
 ```
 
 ## Implementation Strategy

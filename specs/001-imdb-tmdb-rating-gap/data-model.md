@@ -112,6 +112,7 @@ are ranked by `imdb_votes` (descending), with ties broken by `imdb_id` (ascendin
 | Column | Notes |
 |---|---|
 | `imdb_id` | **PK**; `relationships` → `int_movie_scope` |
+| `scope_rank` | from `int_movie_scope`; not_null. Read by `mart_excluded_movies.scope_rank` |
 | `tmdb_id` | nullable; `relationships` → `stg_tmdb_movies.tmdb_id` |
 | `title`, `release_year` | IMDb values (IMDb wins) |
 | `decade` | `'1990s'` etc.; NULL only for excluded movies; not_null for analysed movies |

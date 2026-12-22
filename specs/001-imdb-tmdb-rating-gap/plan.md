@@ -80,7 +80,7 @@ copy of the source with no data tests; testing starts at staging.
 | II. Primary keys tested | Every staging, intermediate and mart model has a single-column key tested `unique` + `not_null`. Multi-column grains get a concatenated key column (e.g. `movie_genre_key`), so no extra dbt package is needed. | Pass |
 | II. Relationships tested | Every staging → staging, intermediate → staging, mart → intermediate and mart → staging foreign key (`imdb_id`, `tmdb_id`, `snapshot_date`) has a `relationships` test, including `stg_tmdb_movies.imdb_id` → `stg_imdb_movies`, `mart_excluded_movies.imdb_id`, `mart_largest_gaps.imdb_id`, and `snapshot_date` → `stg_snapshot` in `int_movie_comparison` and every mart. | Pass |
 | II. Ratings between 1 and 10 | Every IMDb and TMDB rating column in staging, intermediate and marts, `int_movie_scope` and `mart_largest_gaps` included, is tested with a 1–10 range test (NULL allowed in staging only). Raw text ratings are not tested (v2.0.0). See risk R1. | Pass (with risk) |
-| II. Titles not null in staging | IMDb `primary_title` and `original_title` are not null. In `stg_tmdb_movies` the TMDB title is NULL for lookups with no match, but `imdb_id` is never NULL. Allowed by the v1.1.0 exception (C2). | Pass |
+| II. Titles not null in staging | IMDb `primary_title` and `original_title` are not null. In `stg_tmdb_movies` the TMDB title is NULL for lookups with no match, but `imdb_id` is never NULL. Allowed by Principle II (amended in v1.1.0, C2). | Pass |
 | II. Dates/ratings not null in marts | The release year may be NULL in staging only. Intermediate excludes movies with no valid year (reason `missing_release_year`), so ratings and year are not null in every mart that depends on them, `mart_largest_gaps` included. `mart_excluded_movies.release_year` may be NULL, because that mart doesn't depend on the year (A1). See C3. | Pass |
 | II. Never weaken tests | Recorded as a rule for implementation. A failing test is fixed in the logic or brought to the user. | Pass |
 | III. Messy data in staging | `\N`/empty → NULL and trimming are done in each staging model. Years outside 1870–current year become NULL and are flagged. TMDB rating 0 with 0 votes → NULL. | Pass |
@@ -141,8 +141,16 @@ copy of the source with no data tests; testing starts at staging.
 - **R1 — Risk: TMDB ratings below 1.** TMDB ratings can range from 0 to 10. A movie with a few votes
   could average below 1, which would fail the 1–10 test. This is very unlikely among the 1,000
   most-voted films. If it happens, the test is not loosened: it goes to the user per Principle II.
+- **A2 — No future-date check on `stg_snapshot.snapshot_date` (Principle III). Decided.**
+  Principle III's "valid and not in the future" rule is for dates that come from a source
+  (IMDb years, TMDB release dates), which can be wrong and are made NULL and flagged. The snapshot
+  date doesn't come from a source: the pipeline sets it to the fetch date when a snapshot is started
+  (a resumed snapshot keeps that date) and writes it to `manifest.json`
+  (contracts/raw-sources.md). By design it can't be in the future,
+  and it can't be made NULL because it is the primary key that every mart relates to. Its validity
+  is covered by the `date` type and the PK tests.
 
-**Gate result**: Passes against v2.0.0. C1 to C6 and A1 are all settled, and R1 is a risk to
+**Gate result**: Passes against v2.0.0. C1 to C6, A1 and A2 are all settled, and R1 is a risk to
 watch, not a conflict. The /speckit-analyze findings of 2026-12-22 are resolved in tasks.md,
 data-model.md and the contracts.
 
