@@ -115,15 +115,18 @@ alternatives that were considered. No NEEDS CLARIFICATION items remain.
 
 - **Decision**:
   - IMDb `averageRating` text → `DECIMAL(3,1)`.
-  - TMDB `vote_average` is pulled out of the JSON *as text* and cast to `DECIMAL(6,3)`, then
+  - TMDB `vote_average` is pulled out of the JSON *as text* and cast to `DECIMAL(18,9)`, then
     `ROUND(…, 1)` → `DECIMAL(3,1)`. DuckDB rounds decimals half away from zero, which matches
     FR-011.
+  - The wide scale means the cast itself never rounds TMDB's values (3 decimals or fewer), so
+    there is only one rounding step. A narrow type such as `DECIMAL(6,3)` would round a longer
+    value twice (7.2496 → 7.250 → 7.3 instead of 7.2).
   - The gap is `DECIMAL(3,1)` minus `DECIMAL(3,1)`, so it is exact.
 - **Rationale**: Reading the JSON number as a float and then rounding would turn e.g. 7.25 into
   7.2 (the float is 7.2499…). Reading it as text avoids that.
 - **Alternatives**: Floats with `round()`. Rejected: values on the .x5 boundary round the wrong
   way.
-- **Test**: dbt unit tests with boundary values (7.25 → 7.3, 7.249 → 7.2, 6.95 → 7.0).
+- **Test**: dbt unit tests with boundary values (7.25 → 7.3, 7.249 → 7.2, 7.2496 → 7.2, 6.95 → 7.0).
 
 ## R-09 Settings in one place
 

@@ -43,7 +43,8 @@ TMDB client, resuming and the snapshot swap. pytest tests are written before the
 - **Agent rules** (constitution):
   - Never add a dependency beyond the four approved (C4).
   - Never load a full IMDb file into the conversation.
-  - Ask before running `rebuild` when `data/current/` exists (C5).
+  - Ask before running `rebuild --fresh`, or any `rebuild` when `data/current/` or `data/next/raw/`
+    exists: both can delete or overwrite raw data and the DuckDB file (C5, constitution agent rules).
   - Ask before committing.
   - Never weaken a test to make it pass.
 
@@ -167,11 +168,11 @@ marts read `int_movie_comparison`.
 - [ ] T021 Create `dbt/models/staging/stg_tmdb_movies.sql` from `raw_tmdb_lookups`:
   - keep the latest attempt per `imdb_id`
   - pick the primary TMDB movie (most votes, then lowest `tmdb_id`)
-  - read `vote_average` as text, then cast to `DECIMAL(6,3)` (research R-08)
+  - read `vote_average` as text, then cast to `DECIMAL(18,9)`, a wide scale so the cast never rounds before the one-decimal rounding in `int_movie_comparison` (research R-08)
   - a rating of 0 with 0 votes → NULL (constitution III)
 
   Implement these columns from data-model.md:
-  - `stg_tmdb_movies.imdb_id` (PK)
+  - `stg_tmdb_movies.imdb_id` (PK, `relationships` → `stg_imdb_movies`)
   - `stg_tmdb_movies.lookup_status`
   - `stg_tmdb_movies.tmdb_result_count`
   - `stg_tmdb_movies.tmdb_id`
@@ -214,7 +215,7 @@ marts read `int_movie_comparison`.
   - rank by `imdb_votes` (descending), then `imdb_id` (ascending) only, using `row_number`
   - keep `scope_rank <= var('scope_limit')`
 
-  Implement data-model.md `int_movie_scope.imdb_id` (PK, `relationships` → `stg_imdb_movies`) and `int_movie_scope.scope_rank` (unique), plus the IMDb columns. Add the model to `dbt/models/intermediate/schema.yml`.
+  Implement data-model.md `int_movie_scope.imdb_id` (PK, `relationships` → `stg_imdb_movies`) and `int_movie_scope.scope_rank` (unique), `int_movie_scope.imdb_rating` (tested with `rating_between_1_and_10`, constitution II), `int_movie_scope.original_title`, `int_movie_scope.genres_raw` and `int_movie_scope.runtime_minutes`, plus the other IMDb columns. Add the model to `dbt/models/intermediate/schema.yml`.
 - [ ] T025 Add dbt unit tests for `int_movie_scope` in `dbt/models/intermediate/unit_tests.yml`:
   - ties at the limit are broken by `imdb_id` (ascending)
   - non-`movie` types and movies under the vote minimum are left out
@@ -223,8 +224,9 @@ marts read `int_movie_comparison`.
   - `int_movie_comparison.imdb_id` (PK, `relationships` → `int_movie_scope`)
   - `int_movie_comparison.tmdb_id` (`relationships` → `stg_tmdb_movies.tmdb_id`)
   - `int_movie_comparison.title` and `int_movie_comparison.release_year` (IMDb wins)
+  - `int_movie_comparison.genres_raw` and `int_movie_comparison.runtime_minutes` (from `int_movie_scope`)
   - `int_movie_comparison.decade`
-  - `int_movie_comparison.title_mismatch_flag` and `int_movie_comparison.year_mismatch_flag`
+  - `int_movie_comparison.title_mismatch_flag` (also accepts a match on `int_movie_scope.original_title`) and `int_movie_comparison.year_mismatch_flag`
   - `int_movie_comparison.tmdb_rating` (`ROUND(tmdb_rating_raw, 1)`, FR-011)
   - `int_movie_comparison.low_tmdb_votes_flag`
   - `int_movie_comparison.missing_genre_flag` and `int_movie_comparison.missing_year_flag`
@@ -236,17 +238,19 @@ marts read `int_movie_comparison`.
 
   Use `rating_between_1_and_10` on both ratings. Test `decade` not_null where `is_analysed`. Add the model to `dbt/models/intermediate/schema.yml`.
 - [ ] T027 Add dbt unit tests for `int_movie_comparison` in `dbt/models/intermediate/unit_tests.yml`:
-  - rounding boundaries: 7.25→7.3, 7.249→7.2, 6.95→7.0 (research R-08)
+  - rounding boundaries: 7.25→7.3, 7.249→7.2, 7.2496→7.2, 6.95→7.0 (research R-08)
   - gap sign: 8.0/7.5 → +0.5 and 6.8/7.3 → −0.5
   - each exclusion reason, plus a movie with several reasons that gets the first one
   - decade label: 1994 → `1990s`
   - the low-votes flag at 99 and 100 votes
+  - `too_few_tmdb_votes` with `tmdb_exclude_below_votes` raised above 1 (for example 10, and a movie with 5 votes and a rating); and, with the default of 1, a movie with 0 votes and rating 0 gets `no_tmdb_rating`
+  - band assignment at each edge from research R-10, for all four band columns
 
 ### Rebuild command
 
 - [ ] T028 [P] Write `tests/test_rebuild.py`, which must fail at first. Mock the step functions and the dbt subprocess, and check that:
   - steps run in the order in contracts/cli.md
-  - every failure exit code (1–6) leaves `current/` unchanged and keeps `next/`
+  - every failure exit code (1–4 and 6) leaves `current/` unchanged and keeps `next/`. Exit 5 is added with the delivery steps in T047.
   - exit 0 swaps the snapshot
   - `status` reports the snapshot date and whether there is an unfinished `next/`
 - [ ] T029 Implement `pipeline/rebuild.py` and wire `rebuild` and `status` into `pipeline/__main__.py`, so that T028 passes:
@@ -331,7 +335,7 @@ flags. `mart_largest_gaps` has the top `largest_gaps_per_direction` movies per d
 
 - [ ] T041 [US3] Create `dbt/models/marts/mart_dimension_summary.sql` by unpivoting the band columns of analysed `int_movie_comparison` rows into `dimension` / `band` / `band_order`, with the shared group-summary columns. PK is `dimension_group_key` (`dimension || '|' || band`). Add the model to `dbt/models/marts/schema.yml`.
 - [ ] T042 [US3] Create `dbt/models/marts/mart_largest_gaps.sql`, with the columns in contracts/marts.md → `mart_largest_gaps`. Take the top `var('largest_gaps_per_direction')` by `signed_gap` (descending) for `imdb_higher` and by `signed_gap` (ascending) for `tmdb_higher`, with ties broken by `imdb_id` (ascending). PK is `gap_rank_key`. `imdb_id` gets `relationships` → `int_movie_comparison.imdb_id`. `imdb_rating` and `tmdb_rating` get `rating_between_1_and_10` (`allow_null: false`), and `imdb_rating`, `tmdb_rating` and `release_year` get `not_null` (constitution II). Add the model to `dbt/models/marts/schema.yml`.
-- [ ] T043 [US3] Add dbt unit tests in `dbt/models/marts/unit_tests.yml`: band assignment at each edge from research R-10, and the tie order in `mart_largest_gaps`.
+- [ ] T043 [US3] Add a dbt unit test in `dbt/models/marts/unit_tests.yml` for the tie order in `mart_largest_gaps`. Band-edge tests live with the band logic, in T027.
 
 **Checkpoint**: Every mart in contracts/marts.md exists and `dbt build` passes.
 
@@ -382,7 +386,8 @@ tables, so they can be changed or removed without touching Phases 1–6.
 ### Phase dependencies
 
 - **Setup (Phase 1)** → **Foundational (Phase 2)**, which blocks every story.
-- **US1 (Phase 3)** and **US4 (Phase 4)**: both need only Phase 2. Run them in either order or in
+- **US1 (Phase 3)** and **US4 (Phase 4)**: both need only Phase 2, except T036 (US4), which also
+  needs T030 (US1) because it reads `mart_movie_gap`. Otherwise run them in either order or in
   parallel. They share `dbt/models/marts/schema.yml`, so coordinate edits.
 - **US2 (Phase 5)** and **US3 (Phase 6)**: need only Phase 2. They are independent of US1 and US4.
 - **Delivery (Phase 7)**: needs the marts it exports. It is useful after US1 and fully complete
@@ -392,11 +397,11 @@ tables, so they can be changed or removed without touching Phases 1–6.
 
 ### Key task dependencies
 
-- T009 ← T008; T012 ← T011; T014 ← T009, T012, T024; T029 ← T009, T010, T014, T028
+- T009 ← T008; T012 ← T011; T014 ← T009, T012, T024; T029 ← T007, T009, T010, T014, T028
 - T017–T018 ← T004, T005, T015; staging T019–T022 ← raw
 - T023 (profiling checkpoint) ← T009, T010, T017–T020, T022; **every intermediate task (T024–T027) waits for T023 and the user's review**
 - T024 ← T019, T020, T023; T026 ← T021–T024
-- T025 ← T024; T027 ← T026; every mart ← T026 (T038 ← T037)
+- T025 ← T024; T027 ← T026; every mart ← T026 (T038 ← T037; T036 ← T030, T033)
 - T047 ← T029, T045, T046
 
 ### Story completion order

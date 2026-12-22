@@ -67,14 +67,14 @@ columns, title included, are NULL when the lookup found nothing; `imdb_id` is ne
 
 | Column | Type | Rule / test |
 |---|---|---|
-| `imdb_id` | text | **PK** |
+| `imdb_id` | text | **PK**; `relationships` → `stg_imdb_movies.imdb_id` |
 | `lookup_status` | text | accepted values: `found`, `not_found`, `failed` |
 | `tmdb_result_count` | integer | number of `movie_results` returned |
 | `tmdb_id` | integer | not_null where `lookup_status = 'found'` |
 | `tmdb_title` | text | not_null where `lookup_status = 'found'`; NULL otherwise (amended Principle II) |
 | `tmdb_release_date` | date | NULL if invalid or in the future; `release_date_invalid_flag` |
 | `tmdb_release_year` | integer | from the date |
-| `tmdb_rating_raw` | decimal(6,3) | from the JSON text; NULL when the rating is 0 and votes are 0 (constitution III); range 1–10 |
+| `tmdb_rating_raw` | decimal(18,9) | from the JSON text, with a wide scale so the cast never rounds (R-08); NULL when the rating is 0 and votes are 0 (constitution III); range 1–10 |
 | `tmdb_votes` | integer | ≥ 0 |
 | `fetched_at` | timestamp | |
 | `error` | text | for `failed` only |
@@ -103,7 +103,8 @@ are ranked by `imdb_votes` (descending), with ties broken by `imdb_id` (ascendin
 |---|---|
 | `imdb_id` | **PK**; `relationships` → `stg_imdb_movies` |
 | `scope_rank` | 1..N, unique |
-| `primary_title`, `start_year`, `runtime_minutes`, `genres_raw`, `imdb_rating`, `imdb_votes` | from IMDb |
+| `primary_title`, `original_title`, `start_year`, `runtime_minutes`, `genres_raw`, `imdb_votes` | from IMDb; `original_title` is used by `int_movie_comparison.title_mismatch_flag` |
+| `imdb_rating` | from IMDb; range 1–10 (`rating_between_1_and_10`, constitution II) |
 
 ### `int_movie_comparison`: one row per in-scope movie, with the outcome
 
@@ -116,12 +117,14 @@ are ranked by `imdb_votes` (descending), with ties broken by `imdb_id` (ascendin
 | `tmdb_title`, `tmdb_release_year` | kept for audit |
 | `title_mismatch_flag` | IMDb title ≠ TMDB title, compared after trim + lower-case, with original title also accepted |
 | `year_mismatch_flag` | IMDb year ≠ TMDB year |
-| `imdb_rating`, `imdb_votes` | |
-| `tmdb_rating` | decimal(3,1) = `ROUND(tmdb_rating_raw, 1)` (FR-011) |
+| `genres_raw` | from `int_movie_scope`; NULL if missing. Read by `mart_movie_gap.genres` and `int_movie_genres.genre` |
+| `runtime_minutes` | from `int_movie_scope`; nullable; source of `runtime_band` |
+| `imdb_rating`, `imdb_votes` | `imdb_rating` range 1–10 |
+| `tmdb_rating` | decimal(3,1) = `ROUND(tmdb_rating_raw, 1)` (FR-011); range 1–10 |
 | `tmdb_votes` | |
 | `low_tmdb_votes_flag` | `tmdb_votes < var('tmdb_low_votes_below')` (default 100) |
 | `missing_genre_flag`, `missing_year_flag` | `missing_year_flag` leads to the `missing_release_year` exclusion |
-| `exclusion_reason` | NULL if analysed, else the first match in this order: `no_imdb_rating` → `missing_release_year` → `tmdb_lookup_failed` → `no_tmdb_match` → `no_tmdb_rating` → `too_few_tmdb_votes` (votes < `var('tmdb_exclude_below_votes')`, default 1). Accepted values tested. |
+| `exclusion_reason` | NULL if analysed, else the first match in this order: `no_imdb_rating` → `missing_release_year` → `tmdb_lookup_failed` → `no_tmdb_match` → `no_tmdb_rating` → `too_few_tmdb_votes` (votes < `var('tmdb_exclude_below_votes')`, default 1). With the default of 1, a movie with 0 votes has a rating of 0, which staging turns into NULL, so it is excluded as `no_tmdb_rating` first; `too_few_tmdb_votes` only occurs when the minimum is above 1. Accepted values tested. |
 | `is_analysed` | `exclusion_reason IS NULL` |
 | `signed_gap` | decimal(3,1) = `imdb_rating − tmdb_rating`; analysed only |
 | `absolute_gap` | `ABS(signed_gap)` |

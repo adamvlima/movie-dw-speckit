@@ -143,7 +143,10 @@ excluded movie has exactly one primary reason, and that counts per reason are sh
   rule; the duplicate is reported.
 - **TMDB rating missing, or zero with no votes**: treated as "no rating"; the movie is excluded
   with reason "no TMDB rating".
-- **TMDB votes below the exclusion minimum**: excluded with reason "too few TMDB votes".
+- **TMDB votes below the exclusion minimum**: excluded with reason "too few TMDB votes". This
+  reason only applies when the exclusion minimum is set above 1. With the default of 1, a movie
+  with no TMDB votes also has a TMDB rating of 0, which counts as "no rating", so it is excluded
+  with reason "no TMDB rating" (earlier in the reason order).
 - **TMDB votes above the exclusion minimum but below the low-votes threshold**: kept in the
   analysis and flagged as low-TMDB-votes.
 - **IMDb rating missing**: cannot occur for in-scope movies (scope requires ≥1,000 IMDb votes), but
@@ -212,7 +215,9 @@ excluded movie has exactly one primary reason, and that counts per reason are sh
 - **FR-012**: The system MUST flag analysed movies whose TMDB vote count is below a configurable
   low-votes threshold (default: 100 votes).
 - **FR-013**: The system MUST exclude movies whose TMDB vote count is below a configurable exclusion
-  minimum (default: 1 vote, i.e. only movies with no TMDB votes are excluded).
+  minimum (default: 1 vote, i.e. only movies with no TMDB votes are excluded). With this default,
+  those movies are reported under "no TMDB rating" (see Edge Cases); "too few TMDB votes" applies
+  only when the minimum is raised above 1.
 - **FR-014**: The system MUST flag any summary group (genre, decade or other dimension) with fewer
   movies than a configurable small-group threshold (default: 30 movies).
 

@@ -75,11 +75,11 @@ copy of the source with no data tests; testing starts at staging.
 
 | Principle / rule | How the plan meets it | Status |
 |---|---|---|
-| I. Layers and naming | dbt models use `raw_`, `stg_`, `int_` and `mart_` prefixes. Staging reads only raw models; intermediate reads staging (and other intermediate models); marts read intermediate. Every model and column has a description in `schema.yml`. | Pass |
+| I. Layers and naming | dbt models use `raw_`, `stg_`, `int_` and `mart_` prefixes. Staging reads only raw models; intermediate reads staging (and other intermediate models); marts read intermediate, and `mart_data_quality` also reads `stg_snapshot` (marts may read staging). Every model and column has a description in `schema.yml`. | Pass |
 | II. Raw models carry no data tests | Raw models only read the files and get descriptions; no keys, ranges or accepted values are tested there (v2.0.0). | Pass |
 | II. Primary keys tested | Every staging, intermediate and mart model has a single-column key tested `unique` + `not_null`. Multi-column grains get a concatenated key column (e.g. `movie_genre_key`), so no extra dbt package is needed. | Pass |
-| II. Relationships tested | Every staging → staging, intermediate → staging and mart → intermediate foreign key (`imdb_id`, `tmdb_id`) has a `relationships` test, including `mart_excluded_movies.imdb_id` and `mart_largest_gaps.imdb_id`. | Pass |
-| II. Ratings between 1 and 10 | Every IMDb and TMDB rating column in staging, intermediate and marts, `mart_largest_gaps` included, is tested with a 1–10 range test (NULL allowed in staging only). Raw text ratings are not tested (v2.0.0). See risk R1. | Pass (with risk) |
+| II. Relationships tested | Every staging → staging, intermediate → staging and mart → intermediate foreign key (`imdb_id`, `tmdb_id`) has a `relationships` test, including `stg_tmdb_movies.imdb_id` → `stg_imdb_movies`, `mart_excluded_movies.imdb_id` and `mart_largest_gaps.imdb_id`. | Pass |
+| II. Ratings between 1 and 10 | Every IMDb and TMDB rating column in staging, intermediate and marts, `int_movie_scope` and `mart_largest_gaps` included, is tested with a 1–10 range test (NULL allowed in staging only). Raw text ratings are not tested (v2.0.0). See risk R1. | Pass (with risk) |
 | II. Titles not null in staging | IMDb `primary_title` and `original_title` are not null. In `stg_tmdb_movies` the TMDB title is NULL for lookups with no match, but `imdb_id` is never NULL. Allowed by the v1.1.0 exception (C2). | Pass |
 | II. Dates/ratings not null in marts | The release year may be NULL in staging only. Intermediate excludes movies with no valid year (reason `missing_release_year`), so ratings and year are not null in every mart that depends on them, `mart_largest_gaps` included. `mart_excluded_movies.release_year` may be NULL, because that mart doesn't depend on the year (A1). See C3. | Pass |
 | II. Never weaken tests | Recorded as a rule for implementation. A failing test is fixed in the logic or brought to the user. | Pass |
@@ -128,7 +128,8 @@ copy of the source with no data tests; testing starts at staging.
   `matplotlib` and `pytest` on 2026-12-21. Any other package still needs approval.
 - **C5 — Replacing the snapshot (Agent rule). Agreed.** The pipeline replaces the previous snapshot by
   design, after a successful run. When you run the command, that is your decision. When the agent
-  would run it and a snapshot already exists, it asks you first.
+  would run it with `--fresh`, or when a snapshot or raw files in `data/next/` already exist, it
+  asks you first.
 - **C6 — Spec outputs missing from the mart list (spec gap, not the constitution).** Your mart list
   had five marts. The spec also needs the other-dimension summaries and largest gaps (FR-019), the
   reconciliation (FR-022) and the data-quality report (FR-023, FR-024). The plan adds
