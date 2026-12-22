@@ -140,3 +140,143 @@ models:
         description: Share of movies whose absolute gap is at most 1.0 point.
       - name: low_tmdb_votes_count
         description: Number of analysed movies flagged for low TMDB votes.
+
+  - name: mart_excluded_movies
+    description: >
+      Every in-scope movie that is not analysed, with exactly one reason from the fixed list
+      (FR-021): no_imdb_rating, missing_release_year, tmdb_lookup_failed, no_tmdb_match,
+      no_tmdb_rating, too_few_tmdb_votes. When several apply, the first in that order is used.
+    columns:
+      - name: imdb_id
+        description: IMDb identifier. Primary key; refers to int_movie_comparison.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_movie_comparison')
+                field: imdb_id
+      - name: title
+        description: IMDb primary title.
+      - name: release_year
+        description: >
+          IMDb release year. May be NULL: this mart only lists excluded movies, including those
+          excluded for a missing year, and doesn't depend on the year (plan A1).
+      - name: scope_rank
+        description: Position of the movie in the scope (by IMDb votes).
+        data_tests: [not_null]
+      - name: imdb_votes
+        description: Number of IMDb votes.
+      - name: exclusion_reason
+        description: Why the movie is not analysed; the first reason that applies, in the fixed order.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - no_imdb_rating
+                  - missing_release_year
+                  - tmdb_lookup_failed
+                  - no_tmdb_match
+                  - no_tmdb_rating
+                  - too_few_tmdb_votes
+      - name: tmdb_id
+        description: TMDB identifier when a match was found; NULL otherwise.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('int_movie_comparison')
+                field: tmdb_id
+      - name: tmdb_votes
+        description: Number of TMDB votes when a match was found; NULL otherwise.
+      - name: snapshot_date
+        description: Date the ratings were captured (FR-005).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_snapshot')
+                field: snapshot_date
+
+  - name: mart_reconciliation
+    description: >
+      One row showing that the counts add up (FR-022, SC-001, SC-002): scope size, analysed
+      count, excluded count, one count per exclusion reason, and reconciles, which is true when
+      analysed + excluded = scope size and the per-reason counts sum to the excluded count.
+    columns:
+      - name: snapshot_date
+        description: Date the ratings were captured. Primary key (one row per snapshot).
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_snapshot')
+                field: snapshot_date
+      - name: scope_size
+        description: Number of in-scope movies (int_movie_scope).
+        data_tests: [not_null]
+      - name: analysed_count
+        description: In-scope movies in the analysis (mart_movie_gap).
+        data_tests: [not_null]
+      - name: excluded_count
+        description: In-scope movies not analysed (mart_excluded_movies).
+        data_tests: [not_null]
+      - name: excluded_no_imdb_rating
+        description: Excluded because IMDb has no rating.
+      - name: excluded_missing_release_year
+        description: Excluded because the IMDb release year is missing or invalid.
+      - name: excluded_tmdb_lookup_failed
+        description: Excluded because the TMDB lookup failed after retries.
+      - name: excluded_no_tmdb_match
+        description: Excluded because TMDB has no movie for the IMDb ID.
+      - name: excluded_no_tmdb_rating
+        description: Excluded because TMDB has no rating (including a rating of 0 with no votes).
+      - name: excluded_too_few_tmdb_votes
+        description: Excluded because TMDB votes are below the exclusion minimum (only when it is above 1).
+      - name: reconciles
+        description: True when analysed + excluded = scope size and the per-reason counts sum to the excluded count.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true]
+                quote: false
+
+  - name: mart_data_quality
+    description: >
+      One row per data-quality check (FR-023, FR-024), counting in-scope movies only, with how
+      each problem was handled. Reads int_movie_comparison and stg_snapshot only.
+    columns:
+      - name: check_name
+        description: Name of the check. Primary key.
+        data_tests:
+          - unique
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - missing_genre
+                  - shared_tmdb_id
+                  - missing_year
+                  - invalid_imdb_year
+                  - title_mismatch
+                  - year_mismatch
+                  - low_tmdb_votes
+                  - multiple_tmdb_results
+                  - tmdb_lookup_failed
+                  - invalid_tmdb_release_date
+      - name: affected_count
+        description: Number of in-scope movies the check applies to.
+        data_tests: [not_null, non_negative]
+      - name: handling
+        description: What the pipeline did - excluded, flagged, grouped as Unknown, IMDb value used, or kept.
+        data_tests: [not_null]
+      - name: snapshot_date
+        description: Date the ratings were captured (FR-005).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_snapshot')
+                field: snapshot_date

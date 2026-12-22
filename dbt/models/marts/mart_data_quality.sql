@@ -1,0 +1,90 @@
+-- One row per data-quality check (FR-023, FR-024), counting in-scope movies only (never all
+-- IMDb titles). Reads int_movie_comparison and stg_snapshot only. Each row says how the
+-- problem was handled: excluded, flagged, grouped as Unknown, IMDb value used, or kept.
+
+with movies as (
+
+    select * from {{ ref('int_movie_comparison') }}
+
+),
+
+shared_tmdb_ids as (
+
+    select tmdb_id
+    from movies
+    where tmdb_id is not null
+    group by tmdb_id
+    having count(*) > 1
+
+),
+
+checks as (
+
+    select 'missing_genre' as check_name,
+        count(*) filter (where is_analysed and missing_genre_flag) as affected_count,
+        'analysed movies kept; grouped as Unknown in the genre summary' as handling
+    from movies
+
+    union all
+    select 'shared_tmdb_id',
+        count(*) filter (where is_analysed and tmdb_id in (select tmdb_id from shared_tmdb_ids)),
+        'analysed movies whose TMDB ID is also matched to another in-scope IMDb ID; kept and reported'
+    from movies
+
+    union all
+    select 'missing_year',
+        count(*) filter (where missing_year_flag),
+        'excluded as missing_release_year (includes years made NULL as invalid)'
+    from movies
+
+    union all
+    select 'invalid_imdb_year',
+        count(*) filter (where start_year_invalid_flag),
+        'IMDb year was invalid and set to NULL; excluded as missing_release_year (subset of missing_year)'
+    from movies
+
+    union all
+    select 'title_mismatch',
+        count(*) filter (where title_mismatch_flag),
+        'flagged; IMDb title used'
+    from movies
+
+    union all
+    select 'year_mismatch',
+        count(*) filter (where year_mismatch_flag),
+        'flagged; IMDb year used'
+    from movies
+
+    union all
+    select 'low_tmdb_votes',
+        count(*) filter (where is_analysed and low_tmdb_votes_flag),
+        'flagged; kept in the analysis'
+    from movies
+
+    union all
+    select 'multiple_tmdb_results',
+        count(*) filter (where tmdb_result_count > 1),
+        'one TMDB movie kept: most votes, then lowest tmdb_id'
+    from movies
+
+    union all
+    select 'tmdb_lookup_failed',
+        count(*) filter (where exclusion_reason = 'tmdb_lookup_failed'),
+        'excluded as tmdb_lookup_failed'
+    from movies
+
+    union all
+    select 'invalid_tmdb_release_date',
+        count(*) filter (where release_date_invalid_flag),
+        'TMDB date invalid or in the future; set to NULL, so no year mismatch is checked'
+    from movies
+
+)
+
+select
+    checks.check_name,
+    checks.affected_count,
+    checks.handling,
+    snapshot.snapshot_date
+from checks
+cross join {{ ref('stg_snapshot') }} as snapshot
