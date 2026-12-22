@@ -215,7 +215,7 @@ marts read `int_movie_comparison`.
   - rank by `imdb_votes` (descending), then `imdb_id` (ascending) only, using `row_number`
   - keep `scope_rank <= var('scope_limit')`
 
-  Implement data-model.md `int_movie_scope.imdb_id` (PK, `relationships` → `stg_imdb_movies`) and `int_movie_scope.scope_rank` (unique), `int_movie_scope.imdb_rating` (tested with `rating_between_1_and_10`, constitution II), `int_movie_scope.original_title`, `int_movie_scope.genres_raw` and `int_movie_scope.runtime_minutes`, plus the other IMDb columns. Add the model to `dbt/models/intermediate/schema.yml`.
+  Implement data-model.md `int_movie_scope.imdb_id` (PK, `relationships` → `stg_imdb_movies`), `int_movie_scope.scope_rank` (unique), `int_movie_scope.imdb_rating` (tested with `rating_between_1_and_10`, constitution II), `int_movie_scope.original_title`, `int_movie_scope.genres_raw`, `int_movie_scope.runtime_minutes`, and the other IMDb columns. Add the model to `dbt/models/intermediate/schema.yml`.
 - [ ] T025 Add dbt unit tests for `int_movie_scope` in `dbt/models/intermediate/unit_tests.yml`:
   - ties at the limit are broken by `imdb_id` (ascending)
   - non-`movie` types and movies under the vote minimum are left out
