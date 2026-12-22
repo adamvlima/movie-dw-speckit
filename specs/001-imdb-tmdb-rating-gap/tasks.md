@@ -289,13 +289,13 @@ of how closely the ratings match.
 correct signed and absolute gaps. `mart_overall_summary` has one row with every FR-016 statistic
 and the snapshot date (quickstart V2, V3).
 
-- [ ] T030 [US1] Create `dbt/models/marts/mart_movie_gap.sql` from `int_movie_comparison` where `is_analysed`, with every column of contracts/marts.md → `mart_movie_gap`:
+- [X] T030 [US1] Create `dbt/models/marts/mart_movie_gap.sql` from `int_movie_comparison` where `is_analysed`, with every column of contracts/marts.md → `mart_movie_gap`:
   - `higher_on` derived from the sign of `signed_gap`
   - `genres` = `genres_raw`, or `'Unknown'` when it is missing
 
   Follow data-model.md `mart_movie_gap` (PK `imdb_id`, `relationships` → `int_movie_comparison`; `mart_movie_gap.tmdb_id` `relationships` → `int_movie_comparison.tmdb_id`, constitution II; ratings, `release_year` and `decade` not_null). Add the model to `dbt/models/marts/schema.yml`, with `rating_between_1_and_10` (`allow_null: false`) on both ratings, `accepted_values` on `higher_on`, and `not_null` on every column that contracts/marts.md → `mart_movie_gap` marks "no" in Null? (all except `runtime_minutes`).
-- [ ] T031 [US1] Create `dbt/models/marts/mart_overall_summary.sql`, with one row and the columns in contracts/marts.md → `mart_overall_summary`. Use `median`, `stddev_samp` and `corr` on the decimal gaps. Shares are fractions from 0 to 1, and "equal" means `signed_gap = 0.0`. PK is `snapshot_date`. Add the model to `dbt/models/marts/schema.yml`.
-- [ ] T032 [US1] Create the singular test `dbt/tests/assert_movie_gap_consistent.sql`. It fails if the `mart_movie_gap` row count ≠ the analysed count in `int_movie_comparison`, if any `signed_gap ≠ imdb_rating − tmdb_rating`, or if any `absolute_gap ≠ ABS(signed_gap)`.
+- [X] T031 [US1] Create `dbt/models/marts/mart_overall_summary.sql`, with one row and the columns in contracts/marts.md → `mart_overall_summary`. Use `median`, `stddev_samp` and `corr` on the decimal gaps. Shares are fractions from 0 to 1, and "equal" means `signed_gap = 0.0`. PK is `snapshot_date`. Add the model to `dbt/models/marts/schema.yml`.
+- [X] T032 [US1] Create the singular test `dbt/tests/assert_movie_gap_consistent.sql`. It fails if the `mart_movie_gap` row count ≠ the analysed count in `int_movie_comparison`, if any `signed_gap ≠ imdb_rating − tmdb_rating`, or if any `absolute_gap ≠ ABS(signed_gap)`.
 
 **Checkpoint**: US1 is complete. The MVP answers "how closely do the ratings match overall?".
 

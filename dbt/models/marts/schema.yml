@@ -1,0 +1,142 @@
+version: 2
+
+# Marts: exactly what the analyst receives (contracts/marts.md). Every mart carries
+# snapshot_date, not_null and related to stg_snapshot (constitution II).
+
+models:
+  - name: mart_movie_gap
+    description: >
+      One row per analysed movie (FR-015): IMDb and TMDB ratings and votes, the signed gap
+      (IMDb minus TMDB, positive when IMDb rates higher) and the absolute gap, with one decimal
+      place, plus flags. Title and year come from IMDb. Excluded movies are in
+      mart_excluded_movies.
+    columns:
+      - name: imdb_id
+        description: IMDb identifier. Primary key; refers to int_movie_comparison.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_movie_comparison')
+                field: imdb_id
+      - name: tmdb_id
+        description: TMDB identifier of the matched movie.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_movie_comparison')
+                field: tmdb_id
+      - name: title
+        description: IMDb primary title.
+        data_tests: [not_null]
+      - name: release_year
+        description: IMDb release year (movies without one are excluded).
+        data_tests: [not_null]
+      - name: decade
+        description: Calendar decade of the IMDb release year, e.g. '1990s'.
+        data_tests: [not_null]
+      - name: genres
+        description: IMDb genres as a comma-separated list, or 'Unknown' when IMDb has none.
+        data_tests: [not_null]
+      - name: runtime_minutes
+        description: IMDb runtime in minutes; NULL when IMDb has none.
+      - name: imdb_rating
+        description: IMDb rating, 1-10 with one decimal place.
+        data_tests:
+          - not_null
+          - rating_between_1_and_10:
+              arguments:
+                allow_null: false
+      - name: imdb_votes
+        description: Number of IMDb votes.
+        data_tests: [not_null]
+      - name: tmdb_rating
+        description: TMDB rating rounded to one decimal place, half away from zero (FR-011); 1-10.
+        data_tests:
+          - not_null
+          - rating_between_1_and_10:
+              arguments:
+                allow_null: false
+      - name: tmdb_votes
+        description: Number of TMDB votes.
+        data_tests: [not_null]
+      - name: signed_gap
+        description: IMDb rating minus TMDB rating; positive means IMDb rates higher (FR-009).
+        data_tests: [not_null]
+      - name: absolute_gap
+        description: Size of the gap, ignoring direction (FR-010).
+        data_tests: [not_null]
+      - name: higher_on
+        description: Which platform rates the movie higher - IMDb, TMDB or Equal (signed gap of 0.0).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['IMDb', 'TMDB', 'Equal']
+      - name: low_tmdb_votes_flag
+        description: True when the movie has fewer TMDB votes than the low-votes threshold (default 100); kept in the analysis.
+        data_tests: [not_null]
+      - name: title_mismatch_flag
+        description: True when the TMDB title differs from both IMDb titles; the IMDb title is used.
+        data_tests: [not_null]
+      - name: year_mismatch_flag
+        description: True when the TMDB year differs from the IMDb year; the IMDb year is used.
+        data_tests: [not_null]
+      - name: missing_genre_flag
+        description: True when IMDb has no genre (shown as 'Unknown').
+        data_tests: [not_null]
+      - name: snapshot_date
+        description: Date the ratings were captured (FR-005).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_snapshot')
+                field: snapshot_date
+
+  - name: mart_overall_summary
+    description: >
+      One row answering "how closely do IMDb and TMDB ratings match overall?" (FR-016, SC-003),
+      over all analysed movies. Gaps are IMDb minus TMDB. Averages, spread and correlation are
+      rounded to 4 decimal places; shares are fractions from 0 to 1.
+    columns:
+      - name: snapshot_date
+        description: Date the ratings were captured. Primary key (one row per snapshot).
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_snapshot')
+                field: snapshot_date
+      - name: movie_count
+        description: Number of analysed movies.
+        data_tests: [not_null]
+      - name: avg_signed_gap
+        description: Average signed gap; positive means IMDb rates higher on average.
+      - name: median_signed_gap
+        description: Median signed gap.
+      - name: avg_absolute_gap
+        description: Average absolute gap, the typical size of the disagreement.
+      - name: stddev_signed_gap
+        description: Sample standard deviation of the signed gap (spread).
+      - name: min_signed_gap
+        description: Smallest signed gap (largest TMDB-higher disagreement).
+      - name: max_signed_gap
+        description: Largest signed gap (largest IMDb-higher disagreement).
+      - name: rating_correlation
+        description: Pearson correlation between the IMDb and TMDB ratings; NULL when it can't be computed (fewer than 2 movies or no variation).
+      - name: share_imdb_higher
+        description: Share of movies where IMDb rates higher (signed gap above 0).
+      - name: share_tmdb_higher
+        description: Share of movies where TMDB rates higher (signed gap below 0).
+      - name: share_equal
+        description: Share of movies with a signed gap of exactly 0.0.
+      - name: share_within_0_5
+        description: Share of movies whose absolute gap is at most 0.5 points.
+      - name: share_within_1_0
+        description: Share of movies whose absolute gap is at most 1.0 point.
+      - name: low_tmdb_votes_count
+        description: Number of analysed movies flagged for low TMDB votes.
