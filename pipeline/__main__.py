@@ -1,8 +1,8 @@
 """Command line: ``python -m pipeline <command>``.
 
 Commands and exit codes follow specs/001-imdb-tmdb-rating-gap/contracts/cli.md.
-The commands are stubs until T029/T048 and exit with code 1 ("not implemented"); ``rebuild``
-already validates its ``--var`` overrides (exit 2 on a bad one).
+``rebuild`` and ``status`` are implemented (T029); ``export-csv`` and ``report`` are stubs until
+T048 and exit with code 1 ("not implemented").
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from pipeline import settings
+from pipeline import rebuild
 from pipeline.errors import PipelineError
 
 EXIT_OK = 0
@@ -71,7 +71,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _run(args: argparse.Namespace) -> int:
     if args.command == "rebuild":
-        settings.load_settings(args.vars)  # bad or unknown --var → ConfigError → exit 2
+        rebuild.rebuild(fresh=args.fresh, overrides=args.vars)
+        return EXIT_OK
+    if args.command == "status":
+        print(rebuild.status())
+        return EXIT_OK
     print(f"{args.command}: not implemented", file=sys.stderr)
     return EXIT_UNEXPECTED
 
@@ -83,6 +87,9 @@ def main(argv: list[str] | None = None) -> int:
     except PipelineError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return exc.exit_code
+    except Exception as exc:  # any other failure: exit 1, current/ untouched, next/ kept
+        print(f"error: unexpected {type(exc).__name__}: {exc}", file=sys.stderr)
+        return EXIT_UNEXPECTED
 
 
 if __name__ == "__main__":

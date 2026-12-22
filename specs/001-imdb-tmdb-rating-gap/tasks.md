@@ -260,12 +260,12 @@ marts read `int_movie_comparison`.
 
 ### Rebuild command
 
-- [ ] T028 [P] Write `tests/test_rebuild.py`, which must fail at first. Mock the step functions and the dbt subprocess, and check that:
+- [X] T028 [P] Write `tests/test_rebuild.py`, which must fail at first. Mock the step functions and the dbt subprocess, and check that:
   - steps run in the order in contracts/cli.md
   - every failure exit code (1–4 and 6) leaves `current/` unchanged and keeps `next/`. Exit 5 is added with the delivery steps in T048.
   - exit 0 swaps the snapshot
   - `status` reports the snapshot date and whether there is an unfinished `next/`
-- [ ] T029 Implement `pipeline/rebuild.py` and wire `rebuild` and `status` into `pipeline/__main__.py`, so that T028 passes:
+- [X] T029 Implement `pipeline/rebuild.py` and wire `rebuild` and `status` into `pipeline/__main__.py`, so that T028 passes:
   - steps 1–6 and 9 of contracts/cli.md: check → fetch IMDb → `dbt build --select +int_movie_scope` → fetch TMDB → failure limit → `dbt build` → swap
   - dbt runs as a subprocess: `uv run dbt build --project-dir dbt --profiles-dir dbt`, with `MOVIE_DW_SNAPSHOT_DIR=data/next` and `--vars` from the settings
   - the partial build in step 3 adds `--indirect-selection cautious`, so tests that also depend on unselected models (e.g. `stg_tmdb_movies.imdb_id` → `stg_imdb_movies`) are not run before the TMDB lookups exist (found in T023)
