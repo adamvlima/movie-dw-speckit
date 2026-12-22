@@ -1,0 +1,8 @@
+movie_dw:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      # The pipeline sets MOVIE_DW_SNAPSHOT_DIR to data/next (building) or data/current (reading).
+      path: "{{ env_var('MOVIE_DW_SNAPSHOT_DIR') }}/warehouse.duckdb"
+      threads: 4

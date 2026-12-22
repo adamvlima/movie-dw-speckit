@@ -1,0 +1,53 @@
+name: movie_dw
+version: "0.1.0"
+config-version: 2
+profile: movie_dw
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "logs"]
+
+# Every setting lives here (research R-09). pipeline/settings.py reads this same block,
+# and `python -m pipeline rebuild --var KEY=VALUE` overrides a value for one run.
+vars:
+  # Scope (FR-001 to FR-004)
+  scope_limit: 1000                 # FR-003: top-N movies by IMDb votes
+  min_imdb_votes: 1000              # FR-002: eligibility minimum
+  # TMDB thresholds
+  tmdb_exclude_below_votes: 1       # FR-013: excluded below this many TMDB votes
+  tmdb_low_votes_below: 100         # FR-012: flagged below this many TMDB votes
+  tmdb_failure_limit: 0.05          # FR-026: stop the run above this share of failed lookups
+  # Summaries
+  small_group_below: 30             # FR-014: groups below this size are flagged
+  largest_gaps_per_direction: 20    # FR-019: movies per direction in mart_largest_gaps
+
+  # Band edges for the other dimensions (FR-019, research R-10; tune after profiling).
+  # Each band is [lower, upper): `min` is inclusive, `max` is exclusive, null = open-ended.
+  # Bands are listed in display order (band_order = position in the list).
+  rating_bands:
+    - {label: "<6.0", min: null, max: 6.0}
+    - {label: "6.0-6.9", min: 6.0, max: 7.0}
+    - {label: "7.0-7.9", min: 7.0, max: 8.0}
+    - {label: "8.0+", min: 8.0, max: null}
+  imdb_votes_bands:
+    - {label: "<100k", min: null, max: 100000}
+    - {label: "100k-249k", min: 100000, max: 250000}
+    - {label: "250k-499k", min: 250000, max: 500000}
+    - {label: "500k-999k", min: 500000, max: 1000000}
+    - {label: "1M+", min: 1000000, max: null}
+  tmdb_votes_bands:
+    - {label: "<1k", min: null, max: 1000}
+    - {label: "1k-4.9k", min: 1000, max: 5000}
+    - {label: "5k-9.9k", min: 5000, max: 10000}
+    - {label: "10k+", min: 10000, max: null}
+  runtime_bands:                    # NULL runtime goes to "Unknown" (R-10)
+    - {label: "<90", min: null, max: 90}
+    - {label: "90-119", min: 90, max: 120}
+    - {label: "120-149", min: 120, max: 150}
+    - {label: "150+", min: 150, max: null}
+
+models:
+  movie_dw:
+    +materialized: table

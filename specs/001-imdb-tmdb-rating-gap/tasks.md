@@ -60,15 +60,15 @@ TMDB client, resuming and the snapshot swap. pytest tests are written before the
 
 **Purpose**: Project initialization and basic structure
 
-- [ ] T001 Add `data/`, `dbt/target/`, `dbt/logs/` and `dbt/dbt_packages/` to `.gitignore` (constitution IV: raw data is never committed)
-- [ ] T002 Create `pyproject.toml` (uv project, `requires-python = ">=3.12,<3.13"`) and `.python-version` (`3.12`). Then run `uv add dbt-core dbt-duckdb matplotlib` and `uv add --dev pytest`, producing `uv.lock`. These are the only approved dependencies (plan C4, research R-14).
-- [ ] T003 [P] Create `pipeline/__init__.py` and `pipeline/__main__.py` with an argparse CLI with the subcommands `rebuild [--fresh] [--var KEY=VALUE ...]`, `export-csv [--snapshot next|current]`, `report [--snapshot next|current]` and `status`. Each one is a stub that exits with code 1, "not implemented". Follow contracts/cli.md.
-- [ ] T004 [P] Create `dbt/dbt_project.yml`:
+- [X] T001 Add `data/`, `dbt/target/`, `dbt/logs/` and `dbt/dbt_packages/` to `.gitignore` (constitution IV: raw data is never committed)
+- [X] T002 Create `pyproject.toml` (uv project, `requires-python = ">=3.12,<3.13"`) and `.python-version` (`3.12`). Then run `uv add dbt-core dbt-duckdb matplotlib` and `uv add --dev pytest`, producing `uv.lock`. These are the only approved dependencies (plan C4, research R-14).
+- [X] T003 [P] Create `pipeline/__init__.py` and `pipeline/__main__.py` with an argparse CLI with the subcommands `rebuild [--fresh] [--var KEY=VALUE ...]`, `export-csv [--snapshot next|current]`, `report [--snapshot next|current]` and `status`. Each one is a stub that exits with code 1, "not implemented". Follow contracts/cli.md.
+- [X] T004 [P] Create `dbt/dbt_project.yml`:
   - project `movie_dw`; model folders `raw`, `staging`, `intermediate`, `marts`, all materialized as tables
   - every var from the Settings table in contracts/cli.md, with its default
   - the band vars `rating_bands`, `imdb_votes_bands`, `tmdb_votes_bands` and `runtime_bands`, with the starting edges from research R-10
-- [ ] T005 [P] Create `dbt/profiles.yml`: profile `movie_dw`, type `duckdb`, `path: "{{ env_var('MOVIE_DW_SNAPSHOT_DIR') }}/warehouse.duckdb"`, threads 4.
-- [ ] T006 [P] Create `tests/conftest.py` with pytest fixtures:
+- [X] T005 [P] Create `dbt/profiles.yml`: profile `movie_dw`, type `duckdb`, `path: "{{ env_var('MOVIE_DW_SNAPSHOT_DIR') }}/warehouse.duckdb"`, threads 4.
+- [X] T006 [P] Create `tests/conftest.py` with pytest fixtures:
   - a temporary `data/` root containing `current/` and `next/`
   - a fake HTTP opener that returns scripted TMDB responses (status, headers, JSON body) in sequence
   - a no-op `sleep` so the backoff tests run instantly

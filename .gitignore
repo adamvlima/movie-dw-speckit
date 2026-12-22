@@ -222,3 +222,11 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 .claude/settings.local.json
+
+# movie-dw: raw data and dbt artifacts are never committed (constitution IV, V)
+data/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+.DS_Store
