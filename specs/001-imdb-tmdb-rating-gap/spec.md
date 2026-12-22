@@ -176,7 +176,7 @@ excluded movie has exactly one primary reason, and that counts per reason are sh
 **Scope**
 
 - **FR-001**: The system MUST treat the IMDb datasets as the master list and include only titles
-  that IMDb classifies as feature movies (TV series, episodes, TV movies, shorts, videos and video
+  that IMDb classifies as feature films (TV series, episodes, TV movies, shorts, videos and video
   games are out of scope).
 - **FR-002**: The system MUST keep only movies with at least 1,000 IMDb votes as eligible.
 - **FR-003**: From the eligible movies, the system MUST select the movies with the most IMDb votes,
@@ -312,7 +312,7 @@ excluded movie has exactly one primary reason, and that counts per reason are sh
 
 ## Assumptions
 
-- "Movies only" means IMDb's feature-movie type; TV movies, videos and shorts are excluded. This
+- "Movies only" means IMDb's feature-film type; TV movies, videos and shorts are excluded. This
   can be widened later through the shared scope definition.
 - IMDb ratings (1–10) and TMDB ratings (0–10) are already on comparable 10-point scales, so no
   rescaling is applied; a TMDB rating of 0 with no votes means "no rating". "Equal" ratings

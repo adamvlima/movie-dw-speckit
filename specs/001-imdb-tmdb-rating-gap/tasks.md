@@ -36,6 +36,8 @@ TMDB client, resuming and the snapshot swap. pytest tests are written before the
   [P].
 - Field constraints are cited as `data-model.md Entity.field`. The definition in data-model.md is
   the source of truth. A task states a constraint only when it narrows that definition.
+- **Every mart task** implements data-model.md `mart_*.snapshot_date` (not_null, constitution II),
+  for the mart it creates. In `mart_overall_summary` and `mart_reconciliation` it is also the PK.
 - **One environment variable**, `MOVIE_DW_SNAPSHOT_DIR`, points dbt at the snapshot folder being
   built (`data/next`) or read (`data/current`):
   - The DuckDB file is `$MOVIE_DW_SNAPSHOT_DIR/warehouse.duckdb`.
@@ -134,7 +136,9 @@ marts read `int_movie_comparison`.
 ### dbt macros
 
 - [ ] T015 [P] Create `dbt/macros/clean_text.sql`: a macro `clean_text(col)` returning `NULLIF(NULLIF(TRIM(col), '\N'), '')` (constitution III).
-- [ ] T016 [P] Create `dbt/macros/test_rating_between_1_and_10.sql`: a generic test that fails rows where the value is not NULL and is outside [1, 10]. The test takes an argument `allow_null` (default true); when it is false, NULLs fail too. Follow constitution II and research R-13.
+- [ ] T016 [P] Create two generic tests (no dbt packages are used):
+  - `dbt/macros/test_rating_between_1_and_10.sql`: fails rows where the value is not NULL and is outside [1, 10]. It takes an argument `allow_null` (default true); when it is false, NULLs fail too. Follow constitution II and research R-13.
+  - `dbt/macros/test_non_negative.sql`: fails rows where the value is not NULL and is below 0. It is used for data-model.md `stg_imdb_ratings.imdb_votes` and `stg_tmdb_movies.tmdb_votes` (≥ 0).
 
 ### Raw layer (files as received, every column text)
 
@@ -162,7 +166,7 @@ marts read `int_movie_comparison`.
 - [ ] T020 Create `dbt/models/staging/stg_imdb_ratings.sql`, implementing these columns from data-model.md:
   - `stg_imdb_ratings.imdb_id` (PK, `relationships` → `stg_imdb_movies`)
   - `stg_imdb_ratings.imdb_rating`, as `DECIMAL(3,1)`, tested with `rating_between_1_and_10`
-  - `stg_imdb_ratings.imdb_votes`
+  - `stg_imdb_ratings.imdb_votes`, tested with `non_negative`
 
   Add the model to `dbt/models/staging/schema.yml`.
 - [ ] T021 Create `dbt/models/staging/stg_tmdb_movies.sql` from `raw_tmdb_lookups`:
@@ -177,10 +181,10 @@ marts read `int_movie_comparison`.
   - `stg_tmdb_movies.tmdb_result_count`
   - `stg_tmdb_movies.tmdb_id`
   - `stg_tmdb_movies.tmdb_title`
-  - `stg_tmdb_movies.tmdb_release_date`, with `release_date_invalid_flag`
+  - `stg_tmdb_movies.tmdb_release_date` and `stg_tmdb_movies.release_date_invalid_flag`
   - `stg_tmdb_movies.tmdb_release_year`
   - `stg_tmdb_movies.tmdb_rating_raw`
-  - `stg_tmdb_movies.tmdb_votes`
+  - `stg_tmdb_movies.tmdb_votes`, tested with `non_negative`
   - `stg_tmdb_movies.fetched_at`
   - `stg_tmdb_movies.error`
 
@@ -225,6 +229,7 @@ marts read `int_movie_comparison`.
   - `int_movie_comparison.tmdb_id` (`relationships` → `stg_tmdb_movies.tmdb_id`)
   - `int_movie_comparison.title` and `int_movie_comparison.release_year` (IMDb wins)
   - `int_movie_comparison.genres_raw` and `int_movie_comparison.runtime_minutes` (from `int_movie_scope`)
+  - `int_movie_comparison.imdb_rating` (tested with `rating_between_1_and_10`, constitution II) and `int_movie_comparison.imdb_votes`
   - `int_movie_comparison.decade`
   - `int_movie_comparison.title_mismatch_flag` (also accepts a match on `int_movie_scope.original_title`) and `int_movie_comparison.year_mismatch_flag`
   - `int_movie_comparison.tmdb_rating` (`ROUND(tmdb_rating_raw, 1)`, FR-011)
@@ -236,7 +241,7 @@ marts read `int_movie_comparison`.
   - `int_movie_comparison.imdb_rating_band`, `int_movie_comparison.imdb_votes_band`, `int_movie_comparison.tmdb_votes_band` and `int_movie_comparison.runtime_band`, from the band vars
   - `int_movie_comparison.snapshot_date`
 
-  Use `rating_between_1_and_10` on both ratings. Test `decade` not_null where `is_analysed`. Add the model to `dbt/models/intermediate/schema.yml`.
+  Use `rating_between_1_and_10` on both `imdb_rating` and `tmdb_rating`. Test `decade` not_null where `is_analysed`. Add the model to `dbt/models/intermediate/schema.yml`.
 - [ ] T027 Add dbt unit tests for `int_movie_comparison` in `dbt/models/intermediate/unit_tests.yml`:
   - rounding boundaries: 7.25→7.3, 7.249→7.2, 7.2496→7.2, 6.95→7.0 (research R-08)
   - gap sign: 8.0/7.5 → +0.5 and 6.8/7.3 → −0.5
@@ -259,8 +264,11 @@ marts read `int_movie_comparison`.
   - map errors to the exit codes in contracts/cli.md
   - leave a slot between steps 6 and 9 for the delivery steps (Phase 7)
 
-**Checkpoint**: `uv run pytest` passes. `dbt build` passes through `int_movie_comparison` on a real
-snapshot. User story work can begin.
+**Checkpoint**: `uv run pytest` passes. Then run the first real rebuild,
+`uv run python -m pipeline rebuild` (steps 1–6 and 9; the delivery steps are not wired yet). Ask
+the user first if `data/current/` or `data/next/raw/` exists (C5), and the user's `TMDB_API_TOKEN`
+is needed. `dbt build` must pass through `int_movie_comparison` on this real snapshot. User story
+work can begin, and each story's marts are checked against `data/current/`.
 
 ---
 
@@ -277,7 +285,7 @@ and the snapshot date (quickstart V2, V3).
   - `higher_on` derived from the sign of `signed_gap`
   - `genres` = `genres_raw`, or `'Unknown'` when it is missing
 
-  Follow data-model.md `mart_movie_gap` (PK `imdb_id`, `relationships` → `int_movie_comparison`; ratings, `release_year` and `decade` not_null). Add the model to `dbt/models/marts/schema.yml`, with `rating_between_1_and_10` (`allow_null: false`) on both ratings and `accepted_values` on `higher_on`.
+  Follow data-model.md `mart_movie_gap` (PK `imdb_id`, `relationships` → `int_movie_comparison`; `mart_movie_gap.tmdb_id` `relationships` → `int_movie_comparison.tmdb_id`, constitution II; ratings, `release_year` and `decade` not_null). Add the model to `dbt/models/marts/schema.yml`, with `rating_between_1_and_10` (`allow_null: false`) on both ratings and `accepted_values` on `higher_on`.
 - [ ] T031 [US1] Create `dbt/models/marts/mart_overall_summary.sql`, with one row and the columns in contracts/marts.md → `mart_overall_summary`. Use `median`, `stddev_samp` and `corr` on the decimal gaps. Shares are fractions from 0 to 1, and "equal" means `signed_gap = 0.0`. PK is `snapshot_date`. Add the model to `dbt/models/marts/schema.yml`.
 - [ ] T032 [US1] Create the singular test `dbt/tests/assert_movie_gap_consistent.sql`. It fails if the `mart_movie_gap` row count ≠ the analysed count in `int_movie_comparison`, if any `signed_gap ≠ imdb_rating − tmdb_rating`, or if any `absolute_gap ≠ ABS(signed_gap)`.
 
@@ -294,7 +302,7 @@ reconcile.
 excluded total. `mart_excluded_movies` covers every non-analysed scope movie exactly once
 (quickstart V1, V6).
 
-- [ ] T033 [US4] Create `dbt/models/marts/mart_excluded_movies.sql` from `int_movie_comparison` where `NOT is_analysed`, with the columns in contracts/marts.md → `mart_excluded_movies`. PK is `imdb_id`, with `relationships` → `int_movie_comparison.imdb_id`; `exclusion_reason` gets `accepted_values` for the six reasons. `release_year` may be NULL: the `release_year` column description must say this mart only lists excluded movies and doesn't depend on the year (plan A1). Add the model to `dbt/models/marts/schema.yml`.
+- [ ] T033 [US4] Create `dbt/models/marts/mart_excluded_movies.sql` from `int_movie_comparison` where `NOT is_analysed`, with the columns in contracts/marts.md → `mart_excluded_movies`. PK is `imdb_id`, with `relationships` → `int_movie_comparison.imdb_id`; `mart_excluded_movies.tmdb_id` (nullable) gets `relationships` → `int_movie_comparison.tmdb_id` (constitution II); `exclusion_reason` gets `accepted_values` for the six reasons. `release_year` may be NULL: the `release_year` column description must say this mart only lists excluded movies and doesn't depend on the year (plan A1). Add the model to `dbt/models/marts/schema.yml`.
 - [ ] T034 [US4] Create `dbt/models/marts/mart_reconciliation.sql`, with one row and the columns in contracts/marts.md → `mart_reconciliation`. `scope_size` comes from `int_movie_scope`, and there is one count column per reason. Test `reconciles` with `accepted_values: [true]`. Add the model to `dbt/models/marts/schema.yml`.
 - [ ] T035 [US4] Create `dbt/models/marts/mart_data_quality.sql`, with one row per check from contracts/marts.md → `mart_data_quality`. Each row has `affected_count` and a `handling` text: excluded / flagged / grouped as Unknown / IMDb value used. Include `shared_tmdb_id`: the number of analysed movies whose `tmdb_id` is also used by another in-scope IMDb ID (handling: kept and reported). PK is `check_name`. Add the model to `dbt/models/marts/schema.yml`.
 - [ ] T036 [US4] Create the singular tests `dbt/tests/assert_reconciliation_adds_up.sql` and `dbt/tests/assert_every_scope_movie_once.sql`:
@@ -315,7 +323,7 @@ excluded total. `mart_excluded_movies` covers every non-analysed scope movie exa
 **Independent Test**: A movie with 3 genres counts in all 3. 1994 → `1990s`. Groups under
 `small_group_below` are flagged (quickstart V4).
 
-- [ ] T037 [US2] Create `dbt/models/intermediate/int_movie_genres.sql` from `int_movie_comparison` where `is_analysed`. Split `genres_raw` on `,`, using `'Unknown'` when it is missing. Implement data-model.md `int_movie_genres.movie_genre_key` (PK), `int_movie_genres.imdb_id` (`relationships` → `int_movie_comparison`) and `int_movie_genres.genre`. Add the model to `dbt/models/intermediate/schema.yml`, and add a unit test to `dbt/models/intermediate/unit_tests.yml` for the 3-genre and missing-genre cases.
+- [ ] T037 [US2] Create `dbt/models/intermediate/int_movie_genres.sql` from `int_movie_comparison` where `is_analysed`. Split `genres_raw` on `,`, using `'Unknown'` when it is missing. Implement data-model.md `int_movie_genres.movie_genre_key` (PK), `int_movie_genres.imdb_id` (`relationships` → `int_movie_comparison`), `int_movie_genres.genre`, and `int_movie_genres.signed_gap` and `int_movie_genres.absolute_gap` (copied; T038 averages them). Add the model to `dbt/models/intermediate/schema.yml`, and add a unit test to `dbt/models/intermediate/unit_tests.yml` for the 3-genre and missing-genre cases.
 - [ ] T038 [US2] Create `dbt/models/marts/mart_genre_summary.sql` from `int_movie_genres`, with the shared group-summary columns in contracts/marts.md. PK is `genre`; `is_small_group = movie_count < var('small_group_below')`. Add the model to `dbt/models/marts/schema.yml`.
 - [ ] T039 [US2] Create `dbt/models/marts/mart_decade_summary.sql` from analysed `int_movie_comparison` rows, with the shared group-summary columns plus `decade_start`. PK is `decade`. Add the model to `dbt/models/marts/schema.yml`.
 - [ ] T040 [US2] Create the singular test `dbt/tests/assert_genre_counts_match_expansion.sql`: the sum of `mart_genre_summary.movie_count` = the row count of `int_movie_genres`, and the sum of `mart_decade_summary.movie_count` = the analysed count.
@@ -360,7 +368,9 @@ tables, so they can be changed or removed without touching Phases 1–6.
   - the largest-gaps tables
   - reconciliation and data quality
 
-  Follow research R-11. No network access.
+  Small groups are marked in every summary chart and table (genre, decade and dimension), and the snapshot date is in the header (FR-027). Follow research R-11. No network access.
+
+  Add `tests/test_build_report.py`: build a temporary DuckDB with tiny mart tables, render the report, and check that it contains the snapshot date, the overall-summary figures and the small-group markers exactly as in the tables (SC-009).
 - [ ] T047 Wire `export-csv` and `report` into `pipeline/__main__.py`, and add them as steps 7–8 in `pipeline/rebuild.py` (exit 5 on failure). Extend `tests/test_rebuild.py` to cover exit 5, and to check that removing the two steps leaves steps 1–6 and 9 working.
 
 ---
@@ -375,9 +385,9 @@ tables, so they can be changed or removed without touching Phases 1–6.
   - the settings table
   - running the tests (`MOVIE_DW_SNAPSHOT_DIR=data/current`)
   - data sources and attribution: the TMDB notice "This product uses the TMDB API but is not endorsed or certified by TMDB" with the TMDB logo/link, and the IMDb note "personal and non-commercial use" (constitution V)
-- [ ] T049 [P] Add `tests/test_dbt_docs.py`. It runs `uv run dbt parse --project-dir dbt --profiles-dir dbt`, reads `dbt/target/manifest.json`, and fails when any model, or any column of a model (compared against the built table's columns when a warehouse exists), has an empty description (constitution I).
-- [ ] T050 Run the first full rebuild. Ask the user first if `data/current/` exists (C5), and the user's `TMDB_API_TOKEN` is needed. Then profile the TMDB side, which T023 could not cover, with DuckDB aggregate queries only, never full files (agent rule). Cover lookup statuses, TMDB vote counts near the exclusion and low-votes limits, the TMDB votes bands, and title and year mismatches. Add the results to `specs/001-imdb-tmdb-rating-gap/profiling.md`, and propose any changes to the TMDB thresholds or bands for the user to approve. Do not change the defaults without approval.
-- [ ] T051 Run `uv run python -m pipeline rebuild --fresh` (ask first, C5) and record how long it takes against the plan's under-15-minutes goal. Then run every check in quickstart.md (V1–V11) against `data/current/`, and record the results in `specs/001-imdb-tmdb-rating-gap/quickstart.md` under a dated "Validation run" note.
+- [ ] T049 [P] Add `tests/test_dbt_docs.py`. It runs `uv run dbt parse --project-dir dbt --profiles-dir dbt` with `MOVIE_DW_SNAPSHOT_DIR` set in the subprocess environment (to `data/current` when it exists, otherwise to a pytest temporary folder), because `profiles.yml` and `sources.yml` read that variable with no default. It reads `dbt/target/manifest.json`, and fails when any model, or any column of a model (compared against the built table's columns when a warehouse exists), has an empty description (constitution I).
+- [ ] T050 Run the first rebuild with every step, delivery included (the Phase 2 checkpoint ran without delivery). Ask the user first if `data/current/` exists (C5), and the user's `TMDB_API_TOKEN` is needed. Then profile the TMDB side, which T023 could not cover, with DuckDB aggregate queries only, never full files (agent rule). Cover lookup statuses, TMDB vote counts near the exclusion and low-votes limits, the TMDB votes bands, and title and year mismatches. Add the results to `specs/001-imdb-tmdb-rating-gap/profiling.md`, and propose any changes to the TMDB thresholds or bands for the user to approve. Do not change the defaults without approval.
+- [ ] T051 Run `uv run python -m pipeline rebuild --fresh` (ask first, C5) and record how long it takes against the plan's under-15-minutes goal. Then run every check in quickstart.md (V1–V11) against `data/current/`. Run V9 last and against a separate data root (`MOVIE_DW_DATA_DIR` set to a scratch folder), so the default 1,000-movie snapshot in `data/current/` is not replaced; ask the user first, because it makes about 10,000 TMDB requests. Record the results in `specs/001-imdb-tmdb-rating-gap/quickstart.md` under a dated "Validation run" note.
 
 ---
 
@@ -446,8 +456,8 @@ Task: "Delivery tests and exporters (T044–T046)"
 ### MVP first
 
 1. Phase 1 → Phase 2, stopping at the T023 profiling checkpoint for your review before any
-   intermediate model is written. Phase 2 ends with pytest green and `dbt build` passing through
-   `int_movie_comparison`.
+   intermediate model is written. Phase 2 ends with pytest green and a first real rebuild (ask
+   first, C5) whose `dbt build` passes through `int_movie_comparison`.
 2. Phase 3 (US1) → **stop and validate** with quickstart V2 and V3.
 3. Phase 4 (US4) right after, because the numbers can't be trusted until they reconcile
    (quickstart V1, V6).

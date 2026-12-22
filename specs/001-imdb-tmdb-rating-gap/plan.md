@@ -203,6 +203,7 @@ tests/                    # pytest
 ├── test_snapshot.py
 ├── test_rebuild.py
 ├── test_export_csv.py
+├── test_build_report.py
 └── test_dbt_docs.py
 
 dbt/                      # dbt project (DuckDB adapter)
@@ -213,7 +214,7 @@ dbt/                      # dbt project (DuckDB adapter)
 │   ├── staging/          # stg_* : clean, type, dedupe
 │   ├── intermediate/     # int_* : scope, join, exclusions, genre expansion
 │   └── marts/            # mart_* : analyst-facing results
-├── macros/               # null-cleaning, rating-range test
+├── macros/               # null-cleaning, rating-range and non-negative tests
 └── tests/                # singular tests (reconciliation, sums)
 
 data/                     # gitignored

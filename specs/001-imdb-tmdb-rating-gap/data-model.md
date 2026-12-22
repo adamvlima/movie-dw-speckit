@@ -58,7 +58,7 @@ file order is kept, and the rule is written in the model's description.
 |---|---|---|
 | `imdb_id` | text | **PK**; `relationships` → `stg_imdb_movies.imdb_id` |
 | `imdb_rating` | decimal(3,1) | range 1–10 |
-| `imdb_votes` | integer | ≥ 0 |
+| `imdb_votes` | integer | ≥ 0 (`non_negative`) |
 
 ### `stg_tmdb_movies`: one row per IMDb ID looked up
 
@@ -72,10 +72,11 @@ columns, title included, are NULL when the lookup found nothing; `imdb_id` is ne
 | `tmdb_result_count` | integer | number of `movie_results` returned |
 | `tmdb_id` | integer | not_null where `lookup_status = 'found'` |
 | `tmdb_title` | text | not_null where `lookup_status = 'found'`; NULL otherwise (amended Principle II) |
-| `tmdb_release_date` | date | NULL if invalid or in the future; `release_date_invalid_flag` |
+| `tmdb_release_date` | date | NULL if invalid or in the future (see `release_date_invalid_flag`) |
+| `release_date_invalid_flag` | boolean | true when the raw date existed but was invalid or in the future |
 | `tmdb_release_year` | integer | from the date |
 | `tmdb_rating_raw` | decimal(18,9) | from the JSON text, with a wide scale so the cast never rounds (R-08); NULL when the rating is 0 and votes are 0 (constitution III); range 1–10 |
-| `tmdb_votes` | integer | ≥ 0 |
+| `tmdb_votes` | integer | ≥ 0 (`non_negative`) |
 | `fetched_at` | timestamp | |
 | `error` | text | for `failed` only |
 
@@ -147,13 +148,13 @@ Every mart carries `snapshot_date` (not_null). Columns are listed in
 
 | Mart | Grain / PK | Reads | Covers |
 |---|---|---|---|
-| `mart_movie_gap` | `imdb_id` | `int_movie_comparison` (analysed only) | FR-015. Ratings, `release_year` and `decade` not_null. |
+| `mart_movie_gap` | `imdb_id` | `int_movie_comparison` (analysed only) | FR-015. Ratings, `release_year` and `decade` not_null. `tmdb_id` `relationships` → `int_movie_comparison.tmdb_id`. |
 | `mart_overall_summary` | `snapshot_date` (one row) | `int_movie_comparison` | FR-016 |
 | `mart_genre_summary` | `genre` | `int_movie_genres` | FR-017, FR-020, FR-014 |
 | `mart_decade_summary` | `decade` | `int_movie_comparison` | FR-018, FR-020, FR-014 |
 | `mart_dimension_summary` | `dimension_group_key` = `dimension \|\| '\|' \|\| band` | `int_movie_comparison` | FR-019, FR-020 |
 | `mart_largest_gaps` | `gap_rank_key` = `direction \|\| '\|' \|\| rank` | `int_movie_comparison` | FR-019 (top 20 per direction, a var) |
-| `mart_excluded_movies` | `imdb_id` | `int_movie_comparison` (excluded only) | FR-021. `release_year` may be NULL: this mart lists excluded movies and doesn't depend on the year (plan A1). |
+| `mart_excluded_movies` | `imdb_id` | `int_movie_comparison` (excluded only) | FR-021. `release_year` may be NULL: this mart lists excluded movies and doesn't depend on the year (plan A1). `tmdb_id` (nullable) `relationships` → `int_movie_comparison.tmdb_id`. |
 | `mart_reconciliation` | `snapshot_date` (one row) | `int_movie_scope`, `int_movie_comparison` | FR-022 |
 | `mart_data_quality` | `check_name` | intermediate models, `stg_snapshot` | FR-023, FR-024 |
 
