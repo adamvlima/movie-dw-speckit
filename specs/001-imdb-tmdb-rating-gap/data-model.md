@@ -104,7 +104,7 @@ are ranked by `imdb_votes` (descending), with ties broken by `imdb_id` (ascendin
 |---|---|
 | `imdb_id` | **PK**; `relationships` → `stg_imdb_movies` |
 | `scope_rank` | 1..N, unique |
-| `primary_title`, `original_title`, `start_year`, `runtime_minutes`, `genres_raw`, `imdb_votes` | from IMDb; `original_title` is used by `int_movie_comparison.title_mismatch_flag` |
+| `primary_title`, `original_title`, `start_year`, `start_year_invalid_flag`, `runtime_minutes`, `genres_raw`, `imdb_votes` | from IMDb; `original_title` is used by `int_movie_comparison.title_mismatch_flag` |
 | `imdb_rating` | from IMDb; range 1–10 (`rating_between_1_and_10`, constitution II) |
 
 ### `int_movie_comparison`: one row per in-scope movie, with the outcome
@@ -116,21 +116,23 @@ are ranked by `imdb_votes` (descending), with ties broken by `imdb_id` (ascendin
 | `title`, `release_year` | IMDb values (IMDb wins) |
 | `decade` | `'1990s'` etc.; NULL only for excluded movies; not_null for analysed movies |
 | `tmdb_title`, `tmdb_release_year` | kept for audit |
-| `title_mismatch_flag` | IMDb title ≠ TMDB title, compared after trim + lower-case, with original title also accepted |
-| `year_mismatch_flag` | IMDb year ≠ TMDB year |
+| `title_mismatch_flag` | not_null. True only when `tmdb_title` is not NULL and matches neither the IMDb primary nor original title (after trim + lower-case); false otherwise, including when there is no TMDB title |
+| `year_mismatch_flag` | not_null. True only when both years are not NULL and differ; false otherwise (a NULL TMDB year is already counted in `invalid_tmdb_release_date`) |
 | `genres_raw` | from `int_movie_scope`; NULL if missing. Read by `mart_movie_gap.genres` and `int_movie_genres.genre` |
 | `runtime_minutes` | from `int_movie_scope`; nullable; source of `runtime_band` |
 | `imdb_rating`, `imdb_votes` | `imdb_rating` range 1–10 |
 | `tmdb_rating` | decimal(3,1) = `ROUND(tmdb_rating_raw, 1)` (FR-011); range 1–10 |
 | `tmdb_votes` | |
 | `low_tmdb_votes_flag` | `tmdb_votes < var('tmdb_low_votes_below')` (default 100) |
-| `missing_genre_flag`, `missing_year_flag` | `missing_year_flag` leads to the `missing_release_year` exclusion |
+| `missing_genre_flag`, `missing_year_flag` | `missing_year_flag` is true when `release_year` is NULL, whether it was missing or made NULL as invalid; it leads to the `missing_release_year` exclusion |
+| `start_year_invalid_flag` | from `int_movie_scope`; the subset of `missing_year_flag` where a raw year existed but was invalid |
+| `tmdb_result_count`, `release_date_invalid_flag` | from `stg_tmdb_movies`; NULL when there was no lookup record |
 | `exclusion_reason` | NULL if analysed, else the first match in this order: `no_imdb_rating` → `missing_release_year` → `tmdb_lookup_failed` → `no_tmdb_match` → `no_tmdb_rating` → `too_few_tmdb_votes` (votes < `var('tmdb_exclude_below_votes')`, default 1). With the default of 1, a movie with 0 votes has a rating of 0, which staging turns into NULL, so it is excluded as `no_tmdb_rating` first; `too_few_tmdb_votes` only occurs when the minimum is above 1. Accepted values tested. |
 | `is_analysed` | `exclusion_reason IS NULL` |
 | `signed_gap` | decimal(3,1) = `imdb_rating − tmdb_rating`; analysed only |
 | `absolute_gap` | `ABS(signed_gap)` |
 | `imdb_rating_band`, `imdb_votes_band`, `tmdb_votes_band`, `runtime_band` | from band vars (R-10) |
-| `snapshot_date` | from `stg_snapshot` |
+| `snapshot_date` | from `stg_snapshot`; not_null; `relationships` → `stg_snapshot.snapshot_date` |
 
 ### `int_movie_genres`: one row per analysed movie and genre (FR-017)
 
@@ -143,7 +145,8 @@ are ranked by `imdb_votes` (descending), with ties broken by `imdb_id` (ascendin
 
 ## Marts (`mart_`): exactly what the analyst receives
 
-Every mart carries `snapshot_date` (not_null). Columns are listed in
+Every mart carries `snapshot_date` (not_null; `relationships` → `stg_snapshot.snapshot_date`,
+constitution II). Columns are listed in
 [contracts/marts.md](./contracts/marts.md).
 
 | Mart | Grain / PK | Reads | Covers |
@@ -156,7 +159,7 @@ Every mart carries `snapshot_date` (not_null). Columns are listed in
 | `mart_largest_gaps` | `gap_rank_key` = `direction \|\| '\|' \|\| rank` | `int_movie_comparison` | FR-019 (top 20 per direction, a var) |
 | `mart_excluded_movies` | `imdb_id` | `int_movie_comparison` (excluded only) | FR-021. `release_year` may be NULL: this mart lists excluded movies and doesn't depend on the year (plan A1). `tmdb_id` (nullable) `relationships` → `int_movie_comparison.tmdb_id`. |
 | `mart_reconciliation` | `snapshot_date` (one row) | `int_movie_scope`, `int_movie_comparison` | FR-022 |
-| `mart_data_quality` | `check_name` | intermediate models, `stg_snapshot` | FR-023, FR-024 |
+| `mart_data_quality` | `check_name` | `int_movie_comparison`, `stg_snapshot` | FR-023, FR-024. Every check counts in-scope movies only. |
 
 Summary groups have `is_small_group = movie_count < var('small_group_below')` (default 30).
 

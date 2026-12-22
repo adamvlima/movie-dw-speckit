@@ -67,7 +67,9 @@ per exclusion reason: `excluded_no_imdb_rating`, `excluded_missing_release_year`
 
 ## `mart_data_quality` (FR-023, FR-024)
 
-`check_name` (PK), `affected_count`, `handling`, `snapshot_date`. The checks are:
+`check_name` (PK), `affected_count`, `handling`, `snapshot_date`. Every check counts in-scope
+movies only (not all IMDb titles). `missing_year` includes years made NULL as invalid;
+`invalid_imdb_year` is the subset of those. The checks are:
 
 - `missing_genre`
 - `shared_tmdb_id` (analysed movies whose TMDB ID is also used by another in-scope IMDb ID; kept and reported)

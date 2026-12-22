@@ -36,8 +36,9 @@ TMDB client, resuming and the snapshot swap. pytest tests are written before the
   [P].
 - Field constraints are cited as `data-model.md Entity.field`. The definition in data-model.md is
   the source of truth. A task states a constraint only when it narrows that definition.
-- **Every mart task** implements data-model.md `mart_*.snapshot_date` (not_null, constitution II),
-  for the mart it creates. In `mart_overall_summary` and `mart_reconciliation` it is also the PK.
+- **Every mart task** implements data-model.md `mart_*.snapshot_date` (not_null and
+  `relationships` → `stg_snapshot.snapshot_date`, constitution II), for the mart it creates. In
+  `mart_overall_summary` and `mart_reconciliation` it is also the PK.
 - **One environment variable**, `MOVIE_DW_SNAPSHOT_DIR`, points dbt at the snapshot folder being
   built (`data/next`) or read (`data/current`):
   - The DuckDB file is `$MOVIE_DW_SNAPSHOT_DIR/warehouse.duckdb`.
@@ -219,7 +220,7 @@ marts read `int_movie_comparison`.
   - rank by `imdb_votes` (descending), then `imdb_id` (ascending) only, using `row_number`
   - keep `scope_rank <= var('scope_limit')`
 
-  Implement data-model.md `int_movie_scope.imdb_id` (PK, `relationships` → `stg_imdb_movies`), `int_movie_scope.scope_rank` (unique), `int_movie_scope.imdb_rating` (tested with `rating_between_1_and_10`, constitution II), `int_movie_scope.original_title`, `int_movie_scope.genres_raw`, `int_movie_scope.runtime_minutes`, and the other IMDb columns. Add the model to `dbt/models/intermediate/schema.yml`.
+  Implement data-model.md `int_movie_scope.imdb_id` (PK, `relationships` → `stg_imdb_movies`), `int_movie_scope.scope_rank` (unique), `int_movie_scope.imdb_rating` (tested with `rating_between_1_and_10`, constitution II), `int_movie_scope.original_title`, `int_movie_scope.genres_raw`, `int_movie_scope.runtime_minutes`, `int_movie_scope.start_year_invalid_flag`, and the other IMDb columns. Add the model to `dbt/models/intermediate/schema.yml`.
 - [ ] T025 Add dbt unit tests for `int_movie_scope` in `dbt/models/intermediate/unit_tests.yml`:
   - ties at the limit are broken by `imdb_id` (ascending)
   - non-`movie` types and movies under the vote minimum are left out
@@ -231,15 +232,16 @@ marts read `int_movie_comparison`.
   - `int_movie_comparison.genres_raw` and `int_movie_comparison.runtime_minutes` (from `int_movie_scope`)
   - `int_movie_comparison.imdb_rating` (tested with `rating_between_1_and_10`, constitution II) and `int_movie_comparison.imdb_votes`
   - `int_movie_comparison.decade`
-  - `int_movie_comparison.title_mismatch_flag` (also accepts a match on `int_movie_scope.original_title`) and `int_movie_comparison.year_mismatch_flag`
+  - `int_movie_comparison.title_mismatch_flag` (also accepts a match on `int_movie_scope.original_title`) and `int_movie_comparison.year_mismatch_flag`, both not_null, with the NULL rule from data-model.md
   - `int_movie_comparison.tmdb_rating` (`ROUND(tmdb_rating_raw, 1)`, FR-011)
   - `int_movie_comparison.low_tmdb_votes_flag`
   - `int_movie_comparison.missing_genre_flag` and `int_movie_comparison.missing_year_flag`
+  - `int_movie_comparison.start_year_invalid_flag` (from `int_movie_scope`), and `int_movie_comparison.tmdb_result_count` and `int_movie_comparison.release_date_invalid_flag` (from `stg_tmdb_movies`), for `mart_data_quality`
   - `int_movie_comparison.exclusion_reason`, in this priority order: `no_imdb_rating` → `missing_release_year` → `tmdb_lookup_failed` → `no_tmdb_match` → `no_tmdb_rating` → `too_few_tmdb_votes`. Test it with `accepted_values`.
   - `int_movie_comparison.is_analysed`
   - `int_movie_comparison.signed_gap` and `int_movie_comparison.absolute_gap` (analysed only)
   - `int_movie_comparison.imdb_rating_band`, `int_movie_comparison.imdb_votes_band`, `int_movie_comparison.tmdb_votes_band` and `int_movie_comparison.runtime_band`, from the band vars
-  - `int_movie_comparison.snapshot_date`
+  - `int_movie_comparison.snapshot_date` (not_null, `relationships` → `stg_snapshot.snapshot_date`)
 
   Use `rating_between_1_and_10` on both `imdb_rating` and `tmdb_rating`. Test `decade` not_null where `is_analysed`. Add the model to `dbt/models/intermediate/schema.yml`.
 - [ ] T027 Add dbt unit tests for `int_movie_comparison` in `dbt/models/intermediate/unit_tests.yml`:
@@ -249,6 +251,7 @@ marts read `int_movie_comparison`.
   - decade label: 1994 → `1990s`
   - the low-votes flag at 99 and 100 votes
   - `too_few_tmdb_votes` with `tmdb_exclude_below_votes` raised above 1 (for example 10, and a movie with 5 votes and a rating); and, with the default of 1, a movie with 0 votes and rating 0 gets `no_tmdb_rating`
+  - mismatch flags: a TMDB title matching only the IMDb original title → `title_mismatch_flag = false`; a found movie with a NULL TMDB year → `year_mismatch_flag = false`; differing years → `true`
   - band assignment at each edge from research R-10, for all four band columns
 
 ### Rebuild command
@@ -285,7 +288,7 @@ and the snapshot date (quickstart V2, V3).
   - `higher_on` derived from the sign of `signed_gap`
   - `genres` = `genres_raw`, or `'Unknown'` when it is missing
 
-  Follow data-model.md `mart_movie_gap` (PK `imdb_id`, `relationships` → `int_movie_comparison`; `mart_movie_gap.tmdb_id` `relationships` → `int_movie_comparison.tmdb_id`, constitution II; ratings, `release_year` and `decade` not_null). Add the model to `dbt/models/marts/schema.yml`, with `rating_between_1_and_10` (`allow_null: false`) on both ratings and `accepted_values` on `higher_on`.
+  Follow data-model.md `mart_movie_gap` (PK `imdb_id`, `relationships` → `int_movie_comparison`; `mart_movie_gap.tmdb_id` `relationships` → `int_movie_comparison.tmdb_id`, constitution II; ratings, `release_year` and `decade` not_null). Add the model to `dbt/models/marts/schema.yml`, with `rating_between_1_and_10` (`allow_null: false`) on both ratings, `accepted_values` on `higher_on`, and `not_null` on every column that contracts/marts.md → `mart_movie_gap` marks "no" in Null? (all except `runtime_minutes`).
 - [ ] T031 [US1] Create `dbt/models/marts/mart_overall_summary.sql`, with one row and the columns in contracts/marts.md → `mart_overall_summary`. Use `median`, `stddev_samp` and `corr` on the decimal gaps. Shares are fractions from 0 to 1, and "equal" means `signed_gap = 0.0`. PK is `snapshot_date`. Add the model to `dbt/models/marts/schema.yml`.
 - [ ] T032 [US1] Create the singular test `dbt/tests/assert_movie_gap_consistent.sql`. It fails if the `mart_movie_gap` row count ≠ the analysed count in `int_movie_comparison`, if any `signed_gap ≠ imdb_rating − tmdb_rating`, or if any `absolute_gap ≠ ABS(signed_gap)`.
 
@@ -304,7 +307,7 @@ excluded total. `mart_excluded_movies` covers every non-analysed scope movie exa
 
 - [ ] T033 [US4] Create `dbt/models/marts/mart_excluded_movies.sql` from `int_movie_comparison` where `NOT is_analysed`, with the columns in contracts/marts.md → `mart_excluded_movies`. PK is `imdb_id`, with `relationships` → `int_movie_comparison.imdb_id`; `mart_excluded_movies.tmdb_id` (nullable) gets `relationships` → `int_movie_comparison.tmdb_id` (constitution II); `exclusion_reason` gets `accepted_values` for the six reasons. `release_year` may be NULL: the `release_year` column description must say this mart only lists excluded movies and doesn't depend on the year (plan A1). Add the model to `dbt/models/marts/schema.yml`.
 - [ ] T034 [US4] Create `dbt/models/marts/mart_reconciliation.sql`, with one row and the columns in contracts/marts.md → `mart_reconciliation`. `scope_size` comes from `int_movie_scope`, and there is one count column per reason. Test `reconciles` with `accepted_values: [true]`. Add the model to `dbt/models/marts/schema.yml`.
-- [ ] T035 [US4] Create `dbt/models/marts/mart_data_quality.sql`, with one row per check from contracts/marts.md → `mart_data_quality`. Each row has `affected_count` and a `handling` text: excluded / flagged / grouped as Unknown / IMDb value used. Include `shared_tmdb_id`: the number of analysed movies whose `tmdb_id` is also used by another in-scope IMDb ID (handling: kept and reported). PK is `check_name`. Add the model to `dbt/models/marts/schema.yml`.
+- [ ] T035 [US4] Create `dbt/models/marts/mart_data_quality.sql` from `int_movie_comparison` and `stg_snapshot` only, with one row per check from contracts/marts.md → `mart_data_quality`. Every check counts in-scope movies only; `missing_year` includes years flagged invalid, and `invalid_imdb_year` counts `start_year_invalid_flag`. Each row has `affected_count` and a `handling` text: excluded / flagged / grouped as Unknown / IMDb value used. Include `shared_tmdb_id`: the number of analysed movies whose `tmdb_id` is also used by another in-scope IMDb ID (handling: kept and reported). PK is `check_name`. Add the model to `dbt/models/marts/schema.yml`.
 - [ ] T036 [US4] Create the singular tests `dbt/tests/assert_reconciliation_adds_up.sql` and `dbt/tests/assert_every_scope_movie_once.sql`:
   - analysed + excluded = scope size
   - per-reason counts sum to the excluded total
