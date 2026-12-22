@@ -1,0 +1,26 @@
+unit_tests:
+
+  # ------------------------------------------------------------- mart_largest_gaps (T043)
+
+  - name: largest_gaps_ties_ranked_by_imdb_id
+    description: >
+      Ties on the signed gap are ranked by imdb_id (ascending); only movies that lean each way
+      are listed; excluded movies and zero gaps never appear; the limit applies per direction.
+      Band-edge tests live with the band logic in the intermediate unit tests (T027).
+    model: mart_largest_gaps
+    overrides:
+      vars: {largest_gaps_per_direction: 2}
+    given:
+      - input: ref('int_movie_comparison')
+        rows:
+          - {imdb_id: tt05, is_analysed: true, title: E, release_year: 2000, imdb_rating: 8.0, tmdb_rating: 6.5, signed_gap: 1.5, low_tmdb_votes_flag: false, snapshot_date: 2026-12-22}
+          - {imdb_id: tt03, is_analysed: true, title: C, release_year: 2000, imdb_rating: 8.0, tmdb_rating: 6.5, signed_gap: 1.5, low_tmdb_votes_flag: false, snapshot_date: 2026-12-22}
+          - {imdb_id: tt01, is_analysed: true, title: A, release_year: 2000, imdb_rating: 8.0, tmdb_rating: 6.5, signed_gap: 1.5, low_tmdb_votes_flag: false, snapshot_date: 2026-12-22}
+          - {imdb_id: tt02, is_analysed: true, title: B, release_year: 2000, imdb_rating: 6.0, tmdb_rating: 7.0, signed_gap: -1.0, low_tmdb_votes_flag: true, snapshot_date: 2026-12-22}
+          - {imdb_id: tt04, is_analysed: true, title: D, release_year: 2000, imdb_rating: 7.0, tmdb_rating: 7.0, signed_gap: 0.0, low_tmdb_votes_flag: false, snapshot_date: 2026-12-22}
+          - {imdb_id: tt06, is_analysed: false, title: F, release_year: 2000, imdb_rating: 9.0, tmdb_rating: null, signed_gap: null, low_tmdb_votes_flag: false, snapshot_date: 2026-12-22}
+    expect:
+      rows:
+        - {gap_rank_key: "imdb_higher|1", direction: imdb_higher, rank: 1, imdb_id: tt01, signed_gap: 1.5}
+        - {gap_rank_key: "imdb_higher|2", direction: imdb_higher, rank: 2, imdb_id: tt03, signed_gap: 1.5}
+        - {gap_rank_key: "tmdb_higher|1", direction: tmdb_higher, rank: 1, imdb_id: tt02, signed_gap: -1.0}

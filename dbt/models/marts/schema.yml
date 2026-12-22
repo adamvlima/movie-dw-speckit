@@ -350,3 +350,114 @@ models:
               arguments:
                 to: ref('stg_snapshot')
                 field: snapshot_date
+
+  - name: mart_dimension_summary
+    description: >
+      Gap summaries for the other dimensions (FR-019, FR-020, FR-014): IMDb rating band, IMDb
+      votes band, TMDB votes band and runtime band, over analysed movies. Bands come from the
+      settings in dbt_project.yml (research R-10). Only bands that hold movies appear. Groups
+      below the small-group threshold are flagged.
+    columns:
+      - name: dimension_group_key
+        description: dimension || '|' || band. Primary key.
+        data_tests: [unique, not_null]
+      - name: dimension
+        description: The dimension - imdb_rating_band, imdb_votes_band, tmdb_votes_band or runtime_band.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['imdb_rating_band', 'imdb_votes_band', 'tmdb_votes_band', 'runtime_band']
+      - name: band
+        description: Band label, e.g. '7.0-7.4' or '<90'; 'Unknown' for a missing runtime.
+        data_tests: [not_null]
+      - name: band_order
+        description: Display order of the band within its dimension (lowest band first, Unknown last).
+        data_tests: [not_null]
+      - name: movie_count
+        description: Number of analysed movies in the band.
+        data_tests: [not_null]
+      - name: avg_signed_gap
+        description: Average signed gap (IMDb minus TMDB); positive means IMDb rates the band higher.
+      - name: median_signed_gap
+        description: Median signed gap in the band.
+      - name: avg_absolute_gap
+        description: Average absolute gap, the typical size of the disagreement.
+      - name: share_imdb_higher
+        description: Share of the band's movies where IMDb rates higher.
+      - name: share_tmdb_higher
+        description: Share of the band's movies where TMDB rates higher.
+      - name: is_small_group
+        description: True when the band has fewer movies than var('small_group_below') (default 30); its averages are noisy (FR-014, SC-005).
+        data_tests: [not_null]
+      - name: snapshot_date
+        description: Date the ratings were captured (FR-005).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_snapshot')
+                field: snapshot_date
+
+  - name: mart_largest_gaps
+    description: >
+      The strongest disagreements in each direction (FR-019): the top
+      var('largest_gaps_per_direction') (default 20) analysed movies where IMDb rates higher and
+      where TMDB rates higher. Only movies that lean that way are listed, so a direction may
+      hold fewer. Ties are ranked by imdb_id (ascending).
+    columns:
+      - name: gap_rank_key
+        description: direction || '|' || rank. Primary key.
+        data_tests: [unique, not_null]
+      - name: direction
+        description: imdb_higher (positive gaps, largest first) or tmdb_higher (negative gaps, most negative first).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['imdb_higher', 'tmdb_higher']
+      - name: rank
+        description: Position within the direction, 1 = strongest disagreement.
+        data_tests: [not_null]
+      - name: imdb_id
+        description: IMDb identifier; refers to int_movie_comparison.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_movie_comparison')
+                field: imdb_id
+      - name: title
+        description: IMDb primary title.
+        data_tests: [not_null]
+      - name: release_year
+        description: IMDb release year.
+        data_tests: [not_null]
+      - name: imdb_rating
+        description: IMDb rating, 1-10.
+        data_tests:
+          - not_null
+          - rating_between_1_and_10:
+              arguments:
+                allow_null: false
+      - name: tmdb_rating
+        description: TMDB rating rounded to one decimal place, 1-10.
+        data_tests:
+          - not_null
+          - rating_between_1_and_10:
+              arguments:
+                allow_null: false
+      - name: signed_gap
+        description: IMDb rating minus TMDB rating.
+        data_tests: [not_null]
+      - name: low_tmdb_votes_flag
+        description: True when the movie has few TMDB votes, so its TMDB rating is less reliable.
+        data_tests: [not_null]
+      - name: snapshot_date
+        description: Date the ratings were captured (FR-005).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_snapshot')
+                field: snapshot_date

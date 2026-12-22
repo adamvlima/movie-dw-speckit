@@ -349,9 +349,9 @@ largest gaps in each direction.
 flags. `mart_largest_gaps` has the top `largest_gaps_per_direction` movies per direction
 (quickstart V5).
 
-- [ ] T041 [US3] Create `dbt/models/marts/mart_dimension_summary.sql` by unpivoting the band columns of analysed `int_movie_comparison` rows into `dimension` / `band` / `band_order`, with the shared group-summary columns. PK is `dimension_group_key` (`dimension || '|' || band`). Add the model to `dbt/models/marts/schema.yml`.
-- [ ] T042 [US3] Create `dbt/models/marts/mart_largest_gaps.sql`, with the columns in contracts/marts.md → `mart_largest_gaps`. Take the top `var('largest_gaps_per_direction')` by `signed_gap` (descending) for `imdb_higher` and by `signed_gap` (ascending) for `tmdb_higher`, with ties broken by `imdb_id` (ascending). PK is `gap_rank_key`. `imdb_id` gets `relationships` → `int_movie_comparison.imdb_id`. `imdb_rating` and `tmdb_rating` get `rating_between_1_and_10` (`allow_null: false`), and `imdb_rating`, `tmdb_rating` and `release_year` get `not_null` (constitution II). Add the model to `dbt/models/marts/schema.yml`.
-- [ ] T043 [US3] Add a dbt unit test in `dbt/models/marts/unit_tests.yml` for the tie order in `mart_largest_gaps`. Band-edge tests live with the band logic, in T027.
+- [X] T041 [US3] Create `dbt/models/marts/mart_dimension_summary.sql` by unpivoting the band columns of analysed `int_movie_comparison` rows into `dimension` / `band` / `band_order`, with the shared group-summary columns. PK is `dimension_group_key` (`dimension || '|' || band`). Add the model to `dbt/models/marts/schema.yml`.
+- [X] T042 [US3] Create `dbt/models/marts/mart_largest_gaps.sql`, with the columns in contracts/marts.md → `mart_largest_gaps`. Take the top `var('largest_gaps_per_direction')` by `signed_gap` (descending) for `imdb_higher` and by `signed_gap` (ascending) for `tmdb_higher`, with ties broken by `imdb_id` (ascending). PK is `gap_rank_key`. `imdb_id` gets `relationships` → `int_movie_comparison.imdb_id`. `imdb_rating` and `tmdb_rating` get `rating_between_1_and_10` (`allow_null: false`), and `imdb_rating`, `tmdb_rating` and `release_year` get `not_null` (constitution II). Add the model to `dbt/models/marts/schema.yml`.
+- [X] T043 [US3] Add a dbt unit test in `dbt/models/marts/unit_tests.yml` for the tie order in `mart_largest_gaps`. Band-edge tests live with the band logic, in T027.
 
 **Checkpoint**: Every mart in contracts/marts.md exists and `dbt build` passes.
 
