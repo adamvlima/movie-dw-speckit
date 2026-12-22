@@ -362,13 +362,13 @@ flags. `mart_largest_gaps` has the top `largest_gaps_per_direction` movies per d
 **Purpose**: Deliver the marts as CSV files and one HTML report. These are kept apart from the core
 tables, so they can be changed or removed without touching Phases 1–6.
 
-- [ ] T044 [P] Write `tests/test_export_csv.py`, which must fail at first. Build a temporary DuckDB with tiny mart tables, run the export, and check:
+- [X] T044 [P] Write `tests/test_export_csv.py`, which must fail at first. Build a temporary DuckDB with tiny mart tables, run the export, and check:
   - one CSV per mart
   - the headers match contracts/marts.md
   - row counts and values equal the tables (SC-009)
-- [ ] T045 Implement `pipeline/export_csv.py` so that T044 passes: `COPY <mart> TO '<snapshot>/output/csv/<mart>.csv' (HEADER, DELIMITER ',')` for every `mart_*` table, following research R-12.
-- [ ] T046 [P] Write `tests/test_build_report.py`, which must fail at first. Build a temporary DuckDB with tiny mart tables, render the report, and check that it contains the snapshot date, the overall-summary figures and the small-group markers exactly as in the tables (SC-009).
-- [ ] T047 Implement `pipeline/build_report.py` so that T046 passes. It writes `<snapshot>/output/report.html` as one self-contained file with matplotlib PNGs embedded as base64. It contains:
+- [X] T045 Implement `pipeline/export_csv.py` so that T044 passes: `COPY <mart> TO '<snapshot>/output/csv/<mart>.csv' (HEADER, DELIMITER ',')` for every `mart_*` table, following research R-12.
+- [X] T046 [P] Write `tests/test_build_report.py`, which must fail at first. Build a temporary DuckDB with tiny mart tables, render the report, and check that it contains the snapshot date, the overall-summary figures and the small-group markers exactly as in the tables (SC-009).
+- [X] T047 Implement `pipeline/build_report.py` so that T046 passes. It writes `<snapshot>/output/report.html` as one self-contained file with matplotlib PNGs embedded as base64. It contains:
   - a header with the snapshot date
   - the overall summary
   - a gap histogram
@@ -377,8 +377,8 @@ tables, so they can be changed or removed without touching Phases 1–6.
   - the largest-gaps tables
   - reconciliation and data quality
 
-  Small groups are marked in every summary chart and table (genre, decade and dimension), and the snapshot date is in the header (FR-027). Follow research R-11. No network access.
-- [ ] T048 Wire `export-csv` and `report` into `pipeline/__main__.py`, and add them as steps 7–8 in `pipeline/rebuild.py` (exit 5 on failure). Extend `tests/test_rebuild.py` to cover exit 5, and to check that removing the two steps leaves steps 1–6 and 9 working.
+  Small groups are marked in every summary chart and table (genre, decade and dimension), and the snapshot date is in the header (FR-027). Lead with the average absolute gap; show the signed gap second, labelled in words (R-11). Follow research R-11. No network access.
+- [X] T048 Wire `export-csv` and `report` into `pipeline/__main__.py`, and add them as steps 7–8 in `pipeline/rebuild.py` (exit 5 on failure). Extend `tests/test_rebuild.py` to cover exit 5, and to check that removing the two steps leaves steps 1–6 and 9 working.
 
 ---
 

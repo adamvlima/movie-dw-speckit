@@ -11,7 +11,8 @@ Steps, in order:
 4. Fetch TMDB for every scope ID without a ``found`` or ``not_found`` record.
 5. Failure limit: applied by step 4 once every ID has been tried (exit 3).
 6. ``dbt build``: every model and test.
-7–8. Delivery steps (CSV export, report) from ``DELIVERY_STEPS``; added in T048.
+7–8. Delivery steps from ``DELIVERY_STEPS``: CSV export, then the HTML report (exit 5 on failure).
+   Removing them from the list leaves steps 1–6 and 9 working.
 9. Swap ``next/`` in as ``current/``.
 
 Any failure leaves ``current/`` untouched and keeps ``next/`` for resuming.
@@ -25,17 +26,12 @@ import sys
 from pathlib import Path
 from typing import Callable, Iterable
 
-from pipeline import fetch_imdb, fetch_tmdb, settings, snapshot
-from pipeline.errors import DbtFailed
+from pipeline import build_report, export_csv, fetch_imdb, fetch_tmdb, settings, snapshot
+from pipeline.errors import DbtFailed, DeliveryFailed
 from pipeline.settings import REPO_ROOT
 from pipeline.tmdb_client import TmdbClient
 
 DBT_PROJECT_DIR = REPO_ROOT / "dbt"
-
-# Steps 7-8 (CSV export, report): callables taking the snapshot folder. Filled in by T048;
-# removing them leaves steps 1-6 and 9 working.
-DELIVERY_STEPS: list[Callable[[Path], None]] = []
-
 
 def _log(message: str) -> None:
     print(message, file=sys.stderr, flush=True)
@@ -45,6 +41,26 @@ def _dbt_executable() -> str:
     """The dbt installed next to this Python (the uv environment), else ``dbt`` on PATH."""
     candidate = Path(sys.executable).with_name("dbt")
     return str(candidate) if candidate.exists() else "dbt"
+
+
+def export_csv_step(snapshot_dir: Path) -> None:
+    """Step 7: export every mart to ``<snapshot>/output/csv/``. Any failure is exit 5."""
+    try:
+        export_csv.export(snapshot_dir, log=_log)
+    except Exception as exc:
+        raise DeliveryFailed(f"CSV export failed: {type(exc).__name__}: {exc}") from exc
+
+
+def report_step(snapshot_dir: Path) -> None:
+    """Step 8: render ``<snapshot>/output/report.html``. Any failure is exit 5."""
+    try:
+        build_report.build(snapshot_dir, log=_log)
+    except Exception as exc:
+        raise DeliveryFailed(f"report failed: {type(exc).__name__}: {exc}") from exc
+
+
+# Steps 7-8: callables taking the snapshot folder. Removing them leaves steps 1-6 and 9 working.
+DELIVERY_STEPS: list[Callable[[Path], None]] = [export_csv_step, report_step]
 
 
 def run_dbt(args: list[str], snapshot_dir: Path, vars_json: str | None) -> None:

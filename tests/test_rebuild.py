@@ -54,6 +54,23 @@ class Recorder:
 
     expected_failure_limit = 0.05
 
+    def export_csv(self, snapshot_dir: Path, **_: object) -> list:
+        self.calls.append("export_csv")
+        if "export_csv" in self.fail:
+            raise self.fail["export_csv"]
+        (snapshot_dir / "output" / "csv").mkdir(parents=True, exist_ok=True)
+        (snapshot_dir / "output" / "csv" / "mart_x.csv").write_text("a\n1\n")
+        return []
+
+    def report(self, snapshot_dir: Path, **_: object) -> Path:
+        self.calls.append("report")
+        if "report" in self.fail:
+            raise self.fail["report"]
+        out = snapshot_dir / "output" / "report.html"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text("<html></html>")
+        return out
+
     def run_dbt(self, args: list[str], snapshot_dir: Path, vars_json: str | None) -> None:
         self.calls.append("dbt " + " ".join(args))
         self.dbt_args.append(args)
@@ -71,6 +88,8 @@ def steps(monkeypatch: pytest.MonkeyPatch, data_root: Path) -> Recorder:
     monkeypatch.setattr(rebuild.fetch_imdb, "fetch", recorder.fetch_imdb)
     monkeypatch.setattr(rebuild.fetch_tmdb, "fetch", recorder.fetch_tmdb)
     monkeypatch.setattr(rebuild, "run_dbt", recorder.run_dbt)
+    monkeypatch.setattr(rebuild.export_csv, "export", recorder.export_csv)
+    monkeypatch.setattr(rebuild.build_report, "build", recorder.report)
     return recorder
 
 
@@ -91,8 +110,12 @@ def test_steps_run_in_contract_order_and_swap_on_success(steps, current, data_ro
         "dbt build --select +int_movie_scope --indirect-selection cautious",
         "fetch_tmdb",
         "dbt build",
+        "export_csv",
+        "report",
     ]
     assert (data_root / "current" / "warehouse.duckdb").read_bytes() == b"built 2"
+    assert (data_root / "current" / "output" / "report.html").exists()
+    assert (data_root / "current" / "output" / "csv" / "mart_x.csv").exists()
     assert (data_root / "current" / "raw" / "tmdb" / "lookups.jsonl").exists()
     assert not (data_root / "next").exists()
     assert not (data_root / "previous").exists()
@@ -123,8 +146,10 @@ def test_no_overrides_pass_no_vars(steps):
         (lambda s: setattr(s, "dbt_fail_on", 1), 4),
         (lambda s: setattr(s, "dbt_fail_on", 2), 4),
         (lambda s: s.fail.__setitem__("fetch_tmdb", AuthError("HTTP 401")), 6),
+        (lambda s: s.fail.__setitem__("export_csv", OSError("disk full")), 5),
+        (lambda s: s.fail.__setitem__("report", ValueError("bad chart")), 5),
     ],
-    ids=["unexpected-1", "failure-limit-3", "dbt-scope-4", "dbt-full-4", "auth-6"],
+    ids=["unexpected-1", "failure-limit-3", "dbt-scope-4", "dbt-full-4", "auth-6", "export-5", "report-5"],
 )
 def test_failures_leave_current_unchanged_and_keep_next(steps, current, data_root, setup, expected_code):
     before = tree_digest(current)
@@ -197,3 +222,39 @@ def test_delivery_slot_runs_between_build_and_swap(steps, monkeypatch, data_root
     assert main(["rebuild"]) == 0
     assert steps.calls[-2:] == ["dbt build", "delivery"]
     assert seen == ["next"]
+
+
+def test_report_failure_stops_before_swap(steps, current, data_root):
+    steps.fail["report"] = ValueError("bad chart")
+    assert main(["rebuild"]) == 5
+    assert steps.calls[-2:] == ["export_csv", "report"]
+    assert (data_root / "current" / "warehouse.duckdb").read_bytes() == b"old warehouse"
+
+
+def test_removing_the_delivery_steps_leaves_steps_1_to_6_and_9_working(steps, current, monkeypatch, data_root):
+    monkeypatch.setattr(rebuild, "DELIVERY_STEPS", [])
+    assert main(["rebuild"]) == 0
+    assert steps.calls == [
+        "fetch_imdb",
+        "dbt build --select +int_movie_scope --indirect-selection cautious",
+        "fetch_tmdb",
+        "dbt build",
+    ]
+    assert (data_root / "current" / "warehouse.duckdb").read_bytes() == b"built 2"
+    assert not (data_root / "current" / "output").exists()
+    assert not (data_root / "next").exists()
+
+
+@pytest.mark.parametrize("command", ["export-csv", "report"])
+@pytest.mark.parametrize("which", ["current", "next"])
+def test_standalone_delivery_commands_use_the_chosen_snapshot(steps, data_root, command, which):
+    (data_root / which).mkdir(parents=True, exist_ok=True)
+    assert main([command, "--snapshot", which]) == 0
+    produced = data_root / which / "output" / ("report.html" if command == "report" else "csv/mart_x.csv")
+    assert produced.exists()
+
+
+@pytest.mark.parametrize("command", ["export-csv", "report"])
+def test_standalone_delivery_failure_exits_5(steps, command):
+    steps.fail["report" if command == "report" else "export_csv"] = FileNotFoundError("no warehouse")
+    assert main([command]) == 5

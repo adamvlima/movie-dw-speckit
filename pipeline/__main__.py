@@ -1,8 +1,8 @@
 """Command line: ``python -m pipeline <command>``.
 
 Commands and exit codes follow specs/001-imdb-tmdb-rating-gap/contracts/cli.md.
-``rebuild`` and ``status`` are implemented (T029); ``export-csv`` and ``report`` are stubs until
-T048 and exit with code 1 ("not implemented").
+``export-csv`` and ``report`` run the same steps as rebuild steps 7-8 on one snapshot folder
+(default ``current``); a failure exits with code 5.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from pipeline import rebuild
+from pipeline import rebuild, snapshot
 from pipeline.errors import PipelineError
 
 EXIT_OK = 0
@@ -76,7 +76,14 @@ def _run(args: argparse.Namespace) -> int:
     if args.command == "status":
         print(rebuild.status())
         return EXIT_OK
-    print(f"{args.command}: not implemented", file=sys.stderr)
+    snapshot_dir = snapshot.next_dir() if args.snapshot == "next" else snapshot.current_dir()
+    if args.command == "export-csv":
+        rebuild.export_csv_step(snapshot_dir)
+        return EXIT_OK
+    if args.command == "report":
+        rebuild.report_step(snapshot_dir)
+        return EXIT_OK
+    print(f"unknown command: {args.command}", file=sys.stderr)
     return EXIT_UNEXPECTED
 
 

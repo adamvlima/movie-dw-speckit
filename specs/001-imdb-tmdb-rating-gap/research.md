@@ -162,6 +162,10 @@ alternatives that were considered. No NEEDS CLARIFICATION items remain.
 - **Decision**: `build_report.py` reads the marts and writes one standalone `report.html`, with
   charts made by matplotlib and embedded as PNGs. The charts are a gap histogram, genre gaps,
   decade gaps and dimension gaps. Small groups are marked, and the snapshot date is in the header.
+- **Presentation**: the average absolute gap is the headline measure and comes first. The signed gap
+  comes second and is always labelled in words ("positive = IMDb higher", e.g. "IMDb higher by +0.10
+  on average"). Group charts use the absolute gap as bar length, colored by the direction of the
+  average signed gap. Mart columns are unchanged.
 - **Rationale**: It works offline, with no CDN or cloud (constitution IV). It is one file the
   analyst can open or email.
 - **Alternatives**:
