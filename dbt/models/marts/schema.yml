@@ -280,3 +280,73 @@ models:
               arguments:
                 to: ref('stg_snapshot')
                 field: snapshot_date
+
+  - name: mart_genre_summary
+    description: >
+      Gap summary per IMDb genre (FR-017, FR-020, FR-014). A movie counts once in each of its
+      genres, so movie counts sum to more than the number of analysed movies. Movies without a
+      genre are grouped as 'Unknown'. Groups below the small-group threshold are flagged.
+    columns:
+      - name: genre
+        description: IMDb genre, or 'Unknown'. Primary key.
+        data_tests: [unique, not_null]
+      - name: movie_count
+        description: Number of analysed movies in the group.
+        data_tests: [not_null]
+      - name: avg_signed_gap
+        description: Average signed gap (IMDb minus TMDB); positive means IMDb rates the group higher.
+      - name: median_signed_gap
+        description: Median signed gap in the group.
+      - name: avg_absolute_gap
+        description: Average absolute gap, the typical size of the disagreement; sort by it to find the largest disagreements (SC-004).
+      - name: share_imdb_higher
+        description: Share of the group's movies where IMDb rates higher.
+      - name: share_tmdb_higher
+        description: Share of the group's movies where TMDB rates higher.
+      - name: is_small_group
+        description: True when the group has fewer movies than var('small_group_below') (default 30); its averages are noisy (FR-014, SC-005).
+        data_tests: [not_null]
+      - name: snapshot_date
+        description: Date the ratings were captured (FR-005).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_snapshot')
+                field: snapshot_date
+
+  - name: mart_decade_summary
+    description: >
+      Gap summary per calendar decade of the IMDb release year (FR-018, FR-020, FR-014), over
+      analysed movies. Groups below the small-group threshold are flagged.
+    columns:
+      - name: decade
+        description: Calendar decade, e.g. '1990s' (1990-1999). Primary key.
+        data_tests: [unique, not_null]
+      - name: decade_start
+        description: First year of the decade, e.g. 1990; use it to sort decades in time order.
+        data_tests: [unique, not_null]
+      - name: movie_count
+        description: Number of analysed movies in the group.
+        data_tests: [not_null]
+      - name: avg_signed_gap
+        description: Average signed gap (IMDb minus TMDB); positive means IMDb rates the group higher.
+      - name: median_signed_gap
+        description: Median signed gap in the group.
+      - name: avg_absolute_gap
+        description: Average absolute gap, the typical size of the disagreement; sort by it to find the largest disagreements (SC-004).
+      - name: share_imdb_higher
+        description: Share of the group's movies where IMDb rates higher.
+      - name: share_tmdb_higher
+        description: Share of the group's movies where TMDB rates higher.
+      - name: is_small_group
+        description: True when the group has fewer movies than var('small_group_below') (default 30); its averages are noisy (FR-014, SC-005).
+        data_tests: [not_null]
+      - name: snapshot_date
+        description: Date the ratings were captured (FR-005).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_snapshot')
+                field: snapshot_date

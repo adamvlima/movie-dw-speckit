@@ -289,3 +289,23 @@ unit_tests:
         - {imdb_id: tt6, imdb_rating_band: "7.5-7.9", imdb_votes_band: "750k-999k", tmdb_votes_band: "10k+", runtime_band: "120-149"}
         - {imdb_id: tt7, imdb_rating_band: "7.5-7.9", imdb_votes_band: "750k-999k", tmdb_votes_band: "10k+", runtime_band: "150+"}
         - {imdb_id: tt8, imdb_rating_band: "8.0+", imdb_votes_band: "1M+", tmdb_votes_band: "10k+", runtime_band: "150+"}
+
+  # --------------------------------------------------------------- int_movie_genres (T037)
+
+  - name: genres_split_once_per_genre_and_unknown_when_missing
+    description: >
+      A movie tagged Action, Comedy and Drama counts once in each (US2 scenario 1); a movie with
+      no genre is grouped as Unknown (FR-023); excluded movies are left out.
+    model: int_movie_genres
+    given:
+      - input: ref('int_movie_comparison')
+        rows:
+          - {imdb_id: tt1, is_analysed: true, genres_raw: "Action,Comedy,Drama", signed_gap: 0.5, absolute_gap: 0.5}
+          - {imdb_id: tt2, is_analysed: true, genres_raw: null, signed_gap: -0.3, absolute_gap: 0.3}
+          - {imdb_id: tt3, is_analysed: false, genres_raw: "Horror", signed_gap: null, absolute_gap: null}
+    expect:
+      rows:
+        - {movie_genre_key: "tt1|Action", imdb_id: tt1, genre: Action, signed_gap: 0.5}
+        - {movie_genre_key: "tt1|Comedy", imdb_id: tt1, genre: Comedy, signed_gap: 0.5}
+        - {movie_genre_key: "tt1|Drama", imdb_id: tt1, genre: Drama, signed_gap: 0.5}
+        - {movie_genre_key: "tt2|Unknown", imdb_id: tt2, genre: Unknown, signed_gap: -0.3}

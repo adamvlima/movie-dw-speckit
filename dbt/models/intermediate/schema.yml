@@ -170,3 +170,31 @@ models:
               arguments:
                 to: ref('stg_snapshot')
                 field: snapshot_date
+
+  - name: int_movie_genres
+    description: >
+      One row per analysed movie and genre (FR-017). IMDb's comma-separated genres are split
+      here, so a movie with three genres gives three rows; a movie with no genre gets one row
+      with genre 'Unknown' (FR-023). Read only by mart_genre_summary; every other mart reads
+      the one-row-per-movie int_movie_comparison.
+    columns:
+      - name: movie_genre_key
+        description: imdb_id || '|' || genre. Primary key.
+        data_tests: [unique, not_null]
+      - name: imdb_id
+        description: IMDb identifier of the analysed movie; refers to int_movie_comparison.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_movie_comparison')
+                field: imdb_id
+      - name: genre
+        description: One IMDb genre of the movie, or 'Unknown' when IMDb has none.
+        data_tests: [not_null]
+      - name: signed_gap
+        description: The movie's signed gap, copied so the genre summary can average it.
+        data_tests: [not_null]
+      - name: absolute_gap
+        description: The movie's absolute gap, copied so the genre summary can average it.
+        data_tests: [not_null]
