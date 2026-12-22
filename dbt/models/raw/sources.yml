@@ -1,0 +1,26 @@
+version: 2
+
+# The snapshot's raw files (contracts/raw-sources.md), read in place by DuckDB (research R-02).
+# MOVIE_DW_SNAPSHOT_DIR points at data/next (building) or data/current (reading).
+# Each raw_ model reads its file with read_csv/read_json; source() renders as the quoted path.
+
+sources:
+  - name: snapshot_files
+    description: Raw files of one snapshot, exactly as downloaded or fetched.
+    tables:
+      - name: imdb_title_basics
+        description: IMDb title.basics.tsv.gz, unchanged.
+        meta:
+          external_location: "{{ env_var('MOVIE_DW_SNAPSHOT_DIR') }}/raw/imdb/title.basics.tsv.gz"
+      - name: imdb_title_ratings
+        description: IMDb title.ratings.tsv.gz, unchanged.
+        meta:
+          external_location: "{{ env_var('MOVIE_DW_SNAPSHOT_DIR') }}/raw/imdb/title.ratings.tsv.gz"
+      - name: tmdb_lookups
+        description: TMDB lookups, one JSON Lines record per attempt (append-only).
+        meta:
+          external_location: "{{ env_var('MOVIE_DW_SNAPSHOT_DIR') }}/raw/tmdb/lookups.jsonl"
+      - name: snapshot_manifest
+        description: The snapshot's manifest.json (one object).
+        meta:
+          external_location: "{{ env_var('MOVIE_DW_SNAPSHOT_DIR') }}/raw/manifest.json"

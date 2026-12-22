@@ -1,0 +1,85 @@
+version: 2
+
+# Raw models are a copy of the source as received and carry no data tests (constitution v2.0.0,
+# Principle II). They still have a description for the model and every column (Principle I).
+# Every column is text, exactly as in the file.
+
+models:
+  - name: raw_imdb_title_basics
+    description: >
+      IMDb title.basics as received: one row per file line, all 9 columns as text, every title
+      type, nothing renamed or filtered. Kept complete for later specs (FR-025).
+    columns:
+      - name: tconst
+        description: IMDb title identifier (e.g. tt0111161), as text.
+      - name: titleType
+        description: IMDb title type (movie, tvMovie, short, tvSeries, ...), as text.
+      - name: primaryTitle
+        description: The title used for promotion, as text.
+      - name: originalTitle
+        description: The title in its original language, as text.
+      - name: isAdult
+        description: Adult flag as text ('0' or '1').
+      - name: startYear
+        description: Release year (start year for series) as text; '\N' when missing.
+      - name: endYear
+        description: End year for TV series as text; '\N' for other types.
+      - name: runtimeMinutes
+        description: Primary runtime in minutes as text; '\N' when missing.
+      - name: genres
+        description: Up to three genres as a comma-separated text list; '\N' when missing.
+
+  - name: raw_imdb_title_ratings
+    description: >
+      IMDb title.ratings as received: one row per file line, all columns as text, nothing
+      renamed or filtered (FR-025).
+    columns:
+      - name: tconst
+        description: IMDb title identifier, as text.
+      - name: averageRating
+        description: Weighted average IMDb user rating (1-10, one decimal) as text.
+      - name: numVotes
+        description: Number of IMDb votes as text.
+
+  - name: raw_tmdb_lookups
+    description: >
+      TMDB lookups as received: one row per lookup attempt (JSON Lines record), retries
+      included. The full find and details responses are kept as JSON for later specs (credits,
+      budget, revenue; FR-025). See contracts/raw-sources.md.
+    columns:
+      - name: attempt_id
+        description: Unique attempt key, imdb_id + '-' + fetched_at.
+      - name: imdb_id
+        description: IMDb identifier that was looked up.
+      - name: fetched_at
+        description: UTC time the attempt finished, ISO 8601 text.
+      - name: status
+        description: Outcome of the attempt as text (found, not_found or failed).
+      - name: http_status
+        description: Last HTTP status of the attempt as text; empty for timeouts and connection errors.
+      - name: error
+        description: Last error message for failed attempts; empty otherwise.
+      - name: find_response
+        description: Full JSON of GET /3/find/{imdb_id}?external_source=imdb_id; NULL when the find call failed.
+      - name: details_responses
+        description: JSON list with the full GET /3/movie/{tmdb_id} response (with credits and external_ids) for each matched TMDB movie; empty list when none.
+
+  - name: raw_snapshot_manifest
+    description: >
+      The snapshot manifest as received: one row with the snapshot date, IMDb download times
+      and TMDB lookup counts, all as text.
+    columns:
+      - name: snapshot_date
+        description: Date the IMDb files were downloaded for this snapshot (YYYY-MM-DD text).
+      - name: imdb_downloaded_at
+        description: JSON object with the UTC download time of each IMDb file.
+      - name: scope_size
+        description: Number of in-scope movies at the last TMDB fetch, as text.
+      - name: tmdb_attempted
+        description: Number of in-scope movies with at least one TMDB lookup attempt, as text.
+      - name: tmdb_failed
+        description: Number of in-scope movies whose latest TMDB lookup failed, as text.
+      - name: tmdb_failure_share
+        description: tmdb_failed divided by scope_size, as text.
+      - name: runs
+        description: JSON list of fetch runs (started_at, ended_at, result).

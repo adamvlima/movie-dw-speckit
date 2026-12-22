@@ -1,0 +1,128 @@
+version: 2
+
+# Staging: cleaned, typed, one row per source ID (constitution III). Tests follow data-model.md.
+
+models:
+  - name: stg_imdb_movies
+    description: >
+      One row per IMDb title of every type, cleaned and typed. '\N' and empty strings become
+      NULL and text is trimmed. Years outside 1870 to the current year become NULL and are
+      flagged. Duplicate rule: the IMDb file is unique on tconst; if a duplicate appears, the
+      first row in file order is kept. Nothing else is filtered.
+    columns:
+      - name: imdb_id
+        description: IMDb title identifier (from tconst). Primary key.
+        data_tests: [unique, not_null]
+      - name: title_type
+        description: IMDb title type; 'movie' is a feature film (FR-001).
+        data_tests: [not_null]
+      - name: primary_title
+        description: IMDb primary title, trimmed.
+        data_tests: [not_null]
+      - name: original_title
+        description: IMDb original-language title, trimmed.
+        data_tests: [not_null]
+      - name: is_adult
+        description: True for adult titles; NULL if the raw flag was missing or not 0/1.
+      - name: start_year
+        description: Release year; NULL when missing or invalid (before 1870 or after the current year). Nullable in staging.
+      - name: start_year_invalid_flag
+        description: True when a raw year existed but was invalid (not a number, before 1870 or in the future) and was set to NULL.
+      - name: runtime_minutes
+        description: Runtime in minutes; NULL when missing or not a positive number.
+      - name: genres_raw
+        description: IMDb genres as a comma-separated list (up to three); NULL when missing.
+
+  - name: stg_imdb_ratings
+    description: >
+      One row per rated IMDb title. The rating is an exact DECIMAL(3,1) (research R-08) and
+      votes an integer. Duplicate rule: the file is unique on tconst; if a duplicate appears,
+      the first row in file order is kept.
+    columns:
+      - name: imdb_id
+        description: IMDb title identifier. Primary key; refers to stg_imdb_movies.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_imdb_movies')
+                field: imdb_id
+      - name: imdb_rating
+        description: Weighted average IMDb rating, 1-10 with one decimal place.
+        data_tests: [rating_between_1_and_10]
+      - name: imdb_votes
+        description: Number of IMDb votes.
+        data_tests: [non_negative]
+
+  - name: stg_tmdb_movies
+    description: >
+      One row per IMDb ID looked up on TMDB. Under the amended Principle II, TMDB columns
+      (title included) are NULL when the lookup found nothing; imdb_id is never NULL.
+      Duplicate rules: the latest attempt per imdb_id wins (by fetched_at, then attempt_id).
+      When TMDB returns several movies for one IMDb ID, the TMDB columns come from the one with
+      the most votes, then the lowest tmdb_id; tmdb_result_count > 1 is reported in
+      mart_data_quality. A TMDB rating of 0 with no votes becomes NULL (constitution III).
+      Fields this feature does not use stay in raw_tmdb_lookups.
+    columns:
+      - name: imdb_id
+        description: IMDb identifier that was looked up. Primary key; refers to stg_imdb_movies.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_imdb_movies')
+                field: imdb_id
+      - name: lookup_status
+        description: Outcome of the latest attempt - found, not_found or failed.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['found', 'not_found', 'failed']
+      - name: tmdb_result_count
+        description: Number of movie_results the find call returned; NULL when the find call itself failed.
+      - name: tmdb_id
+        description: TMDB movie identifier of the primary match; NULL unless found.
+        data_tests:
+          - not_null:
+              config:
+                where: "lookup_status = 'found'"
+      - name: tmdb_title
+        description: TMDB title of the primary match; NULL unless found (amended Principle II).
+        data_tests:
+          - not_null:
+              config:
+                where: "lookup_status = 'found'"
+      - name: tmdb_release_date
+        description: TMDB release date; NULL if missing, invalid or in the future (see release_date_invalid_flag).
+      - name: release_date_invalid_flag
+        description: True when a raw TMDB date existed but was invalid or in the future and was set to NULL.
+      - name: tmdb_release_year
+        description: Year of tmdb_release_date; used for the year mismatch flag.
+      - name: tmdb_rating_raw
+        description: TMDB vote_average, read as text and cast to DECIMAL(18,9) so it is never rounded here (R-08). NULL when the rating is 0 with no votes.
+        data_tests: [rating_between_1_and_10]
+      - name: tmdb_votes
+        description: TMDB vote_count of the primary match.
+        data_tests: [non_negative]
+      - name: fetched_at
+        description: UTC time of the latest attempt.
+      - name: error
+        description: Last error message when the lookup failed; NULL otherwise.
+
+  - name: stg_snapshot
+    description: >
+      One row: the snapshot date, attached to every mart (FR-005), and the TMDB lookup counts
+      from the manifest.
+    columns:
+      - name: snapshot_date
+        description: Date the source data was fetched for this snapshot. Primary key.
+        data_tests: [unique, not_null]
+      - name: tmdb_attempted
+        description: In-scope movies with at least one TMDB lookup attempt.
+      - name: tmdb_failed
+        description: In-scope movies whose latest TMDB lookup failed.
+      - name: tmdb_failure_share
+        description: tmdb_failed divided by the scope size (0 to 1).

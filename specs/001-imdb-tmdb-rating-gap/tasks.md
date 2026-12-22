@@ -84,17 +84,17 @@ marts read `int_movie_comparison`.
 
 ### Settings and snapshot folders
 
-- [ ] T007 [P] Implement `pipeline/settings.py`:
+- [X] T007 [P] Implement `pipeline/settings.py`:
   - read `vars` from `dbt/dbt_project.yml` with `pyyaml`
   - apply `--var KEY=VALUE` overrides, cast to each default's type
   - reject unknown keys or bad values with `ConfigError`, which `__main__` maps to exit 2
   - follow research R-09
-- [ ] T008 [P] Write `tests/test_snapshot.py`, which must fail at first. It covers:
+- [X] T008 [P] Write `tests/test_snapshot.py`, which must fail at first. It covers:
   - `swap()` renames `current`→`previous`, `next`→`current`, then deletes `previous`
   - a failure before `swap()` leaves `current/` byte-for-byte unchanged
   - `--fresh` deletes `next/`
   - a resumed `next/` keeps the `snapshot_date` from its manifest
-- [ ] T009 Implement `pipeline/snapshot.py` so that T008 passes:
+- [X] T009 Implement `pipeline/snapshot.py` so that T008 passes:
   - path helpers for `data/{next,current,previous}`, with the data root from `MOVIE_DW_DATA_DIR` (default `./data`)
   - `start_or_resume(fresh)`
   - `read_manifest` and `write_manifest`, using the shape in contracts/raw-sources.md → `manifest.json`. A new manifest is written with every key from the start (`scope_size`, `tmdb_attempted` and `tmdb_failed` at 0, `tmdb_failure_share` at 0.0), so `stg_snapshot` can be built before any TMDB lookup.
@@ -103,34 +103,34 @@ marts read `int_movie_comparison`.
 
 ### Ingestion
 
-- [ ] T010 [P] Implement `pipeline/fetch_imdb.py`:
+- [X] T010 [P] Implement `pipeline/fetch_imdb.py`:
   - stream `title.basics.tsv.gz` and `title.ratings.tsv.gz` from `https://datasets.imdbws.com/` into `data/next/raw/imdb/` through a `.part` file plus rename, unchanged
   - skip files that are already present when resuming
   - record `snapshot_date` and `imdb_downloaded_at` in the manifest
   - follow research R-01
   - never print file contents
-- [ ] T011 [P] Write `tests/test_tmdb_client.py`, which must fail at first. It covers:
+- [X] T011 [P] Write `tests/test_tmdb_client.py`, which must fail at first. It covers:
   - the bearer header is sent, and the token never appears in the URL
   - 429 waits for `Retry-After` (or backs off 2 s doubling to 60 s), retries without limit, and is not counted as a failure
   - 5xx, timeouts and connection errors retry 3 times and then raise `LookupFailed`
   - 404 returns `None`
   - 401 raises `AuthError`
   - follow research R-05
-- [ ] T012 Implement `pipeline/tmdb_client.py` so that T011 passes:
+- [X] T012 Implement `pipeline/tmdb_client.py` so that T011 passes:
   - `urllib` only
   - token from `TMDB_API_TOKEN` (raise `ConfigError` if missing)
   - about 20 requests per second
   - `find(imdb_id)` and `movie_details(tmdb_id)` with `append_to_response=credits,external_ids`
   - return the raw response text, so numbers keep their exact form
   - follow research R-03 and R-04
-- [ ] T013 [P] Write `tests/test_fetch_tmdb.py`, which must fail at first. It covers:
+- [X] T013 [P] Write `tests/test_fetch_tmdb.py`, which must fail at first. It covers:
   - each attempt appends one JSON Lines record with the fields in contracts/raw-sources.md → `tmdb/lookups.jsonl`
   - several `movie_results` → details are fetched for each
   - an empty `movie_results` → `not_found`
   - a resumed run skips `found` and `not_found` IDs, and retries only `failed` and missing IDs
   - the manifest counts are updated
   - when `failed/scope_size > tmdb_failure_limit`, checked only after every ID has been attempted → `FailureLimitExceeded`, which maps to exit 3
-- [ ] T014 Implement `pipeline/fetch_tmdb.py` so that T013 passes:
+- [X] T014 Implement `pipeline/fetch_tmdb.py` so that T013 passes:
   - read the scope IDs with `duckdb` from `int_movie_scope` in `data/next/warehouse.duckdb`
   - look up each pending ID through `tmdb_client`
   - append each record to `data/next/raw/tmdb/lookups.jsonl` as soon as it finishes, with `attempt_id = imdb_id + "-" + fetched_at`
@@ -139,24 +139,24 @@ marts read `int_movie_comparison`.
 
 ### dbt macros
 
-- [ ] T015 [P] Create `dbt/macros/clean_text.sql`: a macro `clean_text(col)` returning `NULLIF(NULLIF(TRIM(col), '\N'), '')` (constitution III).
-- [ ] T016 [P] Create two generic tests (no dbt packages are used):
+- [X] T015 [P] Create `dbt/macros/clean_text.sql`: a macro `clean_text(col)` returning `NULLIF(NULLIF(TRIM(col), '\N'), '')` (constitution III).
+- [X] T016 [P] Create two generic tests (no dbt packages are used):
   - `dbt/macros/test_rating_between_1_and_10.sql`: fails rows where the value is not NULL and is outside [1, 10]. It takes an argument `allow_null` (default true); when it is false, NULLs fail too. Follow constitution II and research R-13.
   - `dbt/macros/test_non_negative.sql`: fails rows where the value is not NULL and is below 0. It is used for data-model.md `stg_imdb_ratings.imdb_votes` and `stg_tmdb_movies.tmdb_votes` (≥ 0).
 
 ### Raw layer (files as received, every column text)
 
-- [ ] T017 Create `dbt/models/raw/sources.yml`, declaring each raw file as a source with an external location under `{{ env_var('MOVIE_DW_SNAPSHOT_DIR') }}/raw/`. Create `raw_imdb_title_basics.sql` and `raw_imdb_title_ratings.sql`:
+- [X] T017 Create `dbt/models/raw/sources.yml`, declaring each raw file as a source with an external location under `{{ env_var('MOVIE_DW_SNAPSHOT_DIR') }}/raw/`. Create `raw_imdb_title_basics.sql` and `raw_imdb_title_ratings.sql`:
   - `read_csv(..., delim='\t', header=true, quote='', escape='', all_varchar=true)`
   - no renames, no filtering
   - follow research R-02
 
   Add both to `dbt/models/raw/schema.yml`, with a description for the model and every column, and no data tests (constitution v2.0.0, Principle II).
-- [ ] T018 Create `dbt/models/raw/raw_tmdb_lookups.sql` (`read_json` over `lookups.jsonl`; `find_response` and `details_responses` kept as JSON) and `dbt/models/raw/raw_snapshot_manifest.sql` (`read_json` over `manifest.json`). Add them to `dbt/models/raw/schema.yml`, with descriptions only and no data tests (constitution v2.0.0, Principle II). The lookup status values are tested in staging, on `stg_tmdb_movies.lookup_status`.
+- [X] T018 Create `dbt/models/raw/raw_tmdb_lookups.sql` (`read_json` over `lookups.jsonl`; `find_response` and `details_responses` kept as JSON) and `dbt/models/raw/raw_snapshot_manifest.sql` (`read_json` over `manifest.json`). Add them to `dbt/models/raw/schema.yml`, with descriptions only and no data tests (constitution v2.0.0, Principle II). The lookup status values are tested in staging, on `stg_tmdb_movies.lookup_status`.
 
 ### Staging layer (clean, typed, one row per source ID)
 
-- [ ] T019 Create `dbt/models/staging/stg_imdb_movies.sql` from `raw_imdb_title_basics`, using `clean_text` on every column. Implement these columns from data-model.md:
+- [X] T019 Create `dbt/models/staging/stg_imdb_movies.sql` from `raw_imdb_title_basics`, using `clean_text` on every column. Implement these columns from data-model.md:
   - `stg_imdb_movies.imdb_id` (PK)
   - `stg_imdb_movies.title_type`
   - `stg_imdb_movies.primary_title`, which must be not_null (constitution II)
@@ -167,13 +167,13 @@ marts read `int_movie_comparison`.
   - `stg_imdb_movies.genres_raw`
 
   Apply the duplicate rule from data-model.md, written into the model description. Add the model to `dbt/models/staging/schema.yml` with its tests.
-- [ ] T020 Create `dbt/models/staging/stg_imdb_ratings.sql`, implementing these columns from data-model.md:
+- [X] T020 Create `dbt/models/staging/stg_imdb_ratings.sql`, implementing these columns from data-model.md:
   - `stg_imdb_ratings.imdb_id` (PK, `relationships` → `stg_imdb_movies`)
   - `stg_imdb_ratings.imdb_rating`, as `DECIMAL(3,1)`, tested with `rating_between_1_and_10`
   - `stg_imdb_ratings.imdb_votes`, tested with `non_negative`
 
   Add the model to `dbt/models/staging/schema.yml`.
-- [ ] T021 Create `dbt/models/staging/stg_tmdb_movies.sql` from `raw_tmdb_lookups`:
+- [X] T021 Create `dbt/models/staging/stg_tmdb_movies.sql` from `raw_tmdb_lookups`:
   - keep the latest attempt per `imdb_id`
   - pick the primary TMDB movie (most votes, then lowest `tmdb_id`)
   - read `vote_average` as text, then cast to `DECIMAL(18,9)`, a wide scale so the cast never rounds before the one-decimal rounding in `int_movie_comparison` (research R-08)
@@ -193,7 +193,7 @@ marts read `int_movie_comparison`.
   - `stg_tmdb_movies.error`
 
   Add the model to `dbt/models/staging/schema.yml`. Test `tmdb_id` and `tmdb_title` with `not_null` using `config: where: "lookup_status = 'found'"`, per amended Principle II (v1.1.0).
-- [ ] T022 Create `dbt/models/staging/stg_snapshot.sql` from `raw_snapshot_manifest`, with data-model.md `stg_snapshot.snapshot_date` (PK, date), `tmdb_attempted`, `tmdb_failed` and `tmdb_failure_share`. Add the model to `dbt/models/staging/schema.yml`.
+- [X] T022 Create `dbt/models/staging/stg_snapshot.sql` from `raw_snapshot_manifest`, with data-model.md `stg_snapshot.snapshot_date` (PK, date), `tmdb_attempted`, `tmdb_failed` and `tmdb_failure_share`. Add the model to `dbt/models/staging/schema.yml`.
 
 ### Early profiling checkpoint (IMDb raw and staging, before intermediate)
 

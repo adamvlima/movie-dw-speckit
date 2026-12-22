@@ -1,13 +1,17 @@
 """Command line: ``python -m pipeline <command>``.
 
 Commands and exit codes follow specs/001-imdb-tmdb-rating-gap/contracts/cli.md.
-Every command is a stub for now and exits with code 1 ("not implemented").
+The commands are stubs until T029/T048 and exit with code 1 ("not implemented"); ``rebuild``
+already validates its ``--var`` overrides (exit 2 on a bad one).
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
+
+from pipeline import settings
+from pipeline.errors import PipelineError
 
 EXIT_OK = 0
 EXIT_UNEXPECTED = 1
@@ -65,10 +69,20 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+def _run(args: argparse.Namespace) -> int:
+    if args.command == "rebuild":
+        settings.load_settings(args.vars)  # bad or unknown --var → ConfigError → exit 2
     print(f"{args.command}: not implemented", file=sys.stderr)
     return EXIT_UNEXPECTED
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return _run(args)
+    except PipelineError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return exc.exit_code
 
 
 if __name__ == "__main__":
