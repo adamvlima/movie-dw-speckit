@@ -48,6 +48,7 @@ details_typed as (
         imdb_id,
         try_cast(movie ->> 'id' as integer) as tmdb_id,
         {{ clean_text("movie ->> 'title'") }} as tmdb_title,
+        {{ has_special_text_chars("movie ->> 'title'") }} as tmdb_title_special_chars_flag,
         {{ clean_text("movie ->> 'release_date'") }} as release_date_text,
         try_cast(movie ->> 'vote_average' as decimal(18, 9)) as vote_average,
         try_cast(movie ->> 'vote_count' as integer) as tmdb_votes
@@ -80,6 +81,7 @@ select
     cast(json_array_length(latest.find_response -> 'movie_results') as integer) as tmdb_result_count,
     dated.tmdb_id,
     dated.tmdb_title,
+    dated.tmdb_title_special_chars_flag,
     case
         when dated.release_date_candidate <= current_date then dated.release_date_candidate
     end as tmdb_release_date,

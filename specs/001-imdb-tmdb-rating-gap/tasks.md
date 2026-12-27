@@ -178,6 +178,11 @@ marts read `int_movie_comparison`.
   the split with `dbt/tests/assert_imdb_ratings_split_adds_up.sql`. Guard (constitution v2.1.0):
   `dbt/tests/assert_ratings_without_title_within_limit.sql` fails the build above
   `max_ratings_without_title_share` (default 0.005), in rebuild step 3.
+  Added 2026-12-27: `clean_text` also removes zero-width characters and turns runs of tabs,
+  newlines, other control characters and non-breaking spaces into one space; the title columns
+  get the `no_control_characters` test; a `title_special_chars_flag` flows through
+  `int_movie_scope` and `int_movie_comparison` into the `title_special_characters` check in
+  `mart_data_quality` (tests/test_clean_text.py, unit test comparison_title_special_chars_flag).
 - [X] T021 Create `dbt/models/staging/stg_tmdb_movies.sql` from `raw_tmdb_lookups`:
   - keep the latest attempt per `imdb_id`
   - pick the primary TMDB movie (most votes, then lowest `tmdb_id`)

@@ -82,4 +82,5 @@ ID is not in `title.basics` (dropped in staging; such titles cannot be in scope)
 - `multiple_tmdb_results`
 - `tmdb_lookup_failed`
 - `invalid_tmdb_release_date`
+- `title_special_characters` (in-scope movies whose IMDb or TMDB title had tabs, newlines, other control characters, zero-width characters or non-breaking spaces, which staging replaced or removed; ordinary spaces are not counted)
 - `rating_without_title` (IMDb ratings with no title; all IMDb titles, not only in-scope)

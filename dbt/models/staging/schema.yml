@@ -18,14 +18,17 @@ models:
         data_tests: [not_null]
       - name: primary_title
         description: IMDb primary title, trimmed.
-        data_tests: [not_null]
+        data_tests: [not_null, no_control_characters]
       - name: original_title
         description: IMDb original-language title, trimmed.
-        data_tests: [not_null]
+        data_tests: [not_null, no_control_characters]
       - name: is_adult
         description: True for adult titles; NULL if the raw flag was missing or not 0/1.
       - name: start_year
         description: Release year; NULL when missing or invalid (before 1870 or after the current year). Nullable in staging.
+      - name: title_special_chars_flag
+        description: True when the raw primary or original title contained a tab, newline, other control character, zero-width character or non-breaking space, which clean_text replaced or removed. Ordinary leading or trailing spaces do not set it.
+        data_tests: [not_null]
       - name: start_year_invalid_flag
         description: True when a raw year existed but was invalid (not a number, before 1870 or in the future) and was set to NULL.
       - name: runtime_minutes
@@ -96,6 +99,9 @@ models:
           - not_null:
               config:
                 where: "lookup_status = 'found'"
+          - no_control_characters
+      - name: tmdb_title_special_chars_flag
+        description: True when the raw TMDB title contained a tab, newline, other control character, zero-width character or non-breaking space, which clean_text replaced or removed. NULL unless found (amended Principle II); ordinary leading or trailing spaces do not set it.
       - name: tmdb_release_date
         description: TMDB release date; NULL if missing, invalid or in the future (see release_date_invalid_flag).
       - name: release_date_invalid_flag

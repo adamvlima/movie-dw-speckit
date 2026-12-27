@@ -29,6 +29,8 @@ joined as (
         scope.start_year as release_year,
         tmdb.tmdb_title,
         tmdb.tmdb_release_year,
+        scope.title_special_chars_flag or coalesce(tmdb.tmdb_title_special_chars_flag, false)
+            as title_special_chars_flag,
         scope.genres_raw,
         scope.runtime_minutes,
         scope.imdb_rating,
@@ -77,6 +79,7 @@ select
         and lower(trim(outcome.tmdb_title)) <> lower(trim(outcome.original_title)),
         false
     ) as title_mismatch_flag,
+    coalesce(outcome.title_special_chars_flag, false) as title_special_chars_flag,
     coalesce(outcome.tmdb_release_year <> outcome.release_year, false) as year_mismatch_flag,
     outcome.genres_raw,
     outcome.runtime_minutes,

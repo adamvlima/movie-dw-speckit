@@ -268,6 +268,7 @@ models:
                   - multiple_tmdb_results
                   - tmdb_lookup_failed
                   - invalid_tmdb_release_date
+                  - title_special_characters
                   - rating_without_title
       - name: affected_count
         description: Number of in-scope movies the check applies to (for rating_without_title, number of IMDb ratings with no title).

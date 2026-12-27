@@ -162,6 +162,11 @@ excluded movie has exactly one primary reason, and that counts per reason are sh
   (configurable) have no title, the download is treated as broken and the run stops before any
   TMDB request. Found on 2026-12-22: 9 such ratings, each with at most 92 votes; on 2026-12-27:
   52 (about 0.003%).
+- **Special characters in a title** (tabs, newlines, other control characters, zero-width
+  characters or non-breaking spaces): removed at the ends; inside a title, zero-width characters
+  are removed and each run of the others becomes one space. The number of in-scope movies whose
+  title needed this is reported in the data-quality report; ordinary leading or trailing spaces
+  are trimmed without being counted. None were found on 2026-12-27.
 - **Title or year differs between IMDb and TMDB**: the IMDb value is used and the disagreement is
   flagged on the movie.
 - **Ties at the scope boundary** (several movies with the same IMDb vote count at position 1,000):

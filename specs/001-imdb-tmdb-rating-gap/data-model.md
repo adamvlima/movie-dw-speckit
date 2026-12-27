@@ -49,6 +49,16 @@ Rules applied in every staging model: `\N` and `''` → NULL, both sides trimmed
 | `runtime_minutes` | integer | NULL if not a positive number |
 | `genres_raw` | text | comma list; NULL if missing |
 
+Text cleaning (constitution III, macro `clean_text`, every text column in staging): zero-width
+characters are removed; each run of tabs, newlines, other control characters or non-breaking
+spaces becomes one space; spaces are trimmed at both ends; `\N` and empty strings become NULL.
+`stg_imdb_movies.title_special_chars_flag` (not_null) and
+`stg_tmdb_movies.tmdb_title_special_chars_flag` are true when the raw title contained any of those
+characters; ordinary spaces never set them. The title columns are tested with
+`no_control_characters`. `int_movie_scope` carries the IMDb flag, and
+`int_movie_comparison.title_special_chars_flag` (not_null) is true when either title had them;
+`mart_data_quality` counts it as `title_special_characters`.
+
 Duplicate rule: the IMDb files are unique on `tconst`. If a duplicate appears, the first row in
 file order is kept, and the rule is written in the model's description.
 

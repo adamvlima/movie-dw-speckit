@@ -225,6 +225,34 @@ unit_tests:
         - {imdb_id: tt3, title: Other, release_year: 2000, title_mismatch_flag: true, year_mismatch_flag: true}
         - {imdb_id: tt4, title: Gone, release_year: 2000, title_mismatch_flag: false, year_mismatch_flag: false}
 
+  - name: comparison_title_special_chars_flag
+    description: >
+      The flag is true when either the IMDb or the TMDB title had special characters, false when
+      neither did, and false (not NULL) when there is no TMDB record (constitution III).
+    model: int_movie_comparison
+    given:
+      - input: ref('int_movie_scope')
+        rows:
+          - {imdb_id: tt1, scope_rank: 1, primary_title: A, original_title: A, title_special_chars_flag: true, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt2, scope_rank: 2, primary_title: B, original_title: B, title_special_chars_flag: false, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt3, scope_rank: 3, primary_title: C, original_title: C, title_special_chars_flag: false, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt4, scope_rank: 4, primary_title: D, original_title: D, title_special_chars_flag: false, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+      - input: ref('stg_tmdb_movies')
+        rows:
+          - {imdb_id: tt1, lookup_status: found, tmdb_id: 1, tmdb_title: A, tmdb_title_special_chars_flag: false, tmdb_rating_raw: 7.0, tmdb_votes: 500}
+          - {imdb_id: tt2, lookup_status: found, tmdb_id: 2, tmdb_title: B, tmdb_title_special_chars_flag: true, tmdb_rating_raw: 7.0, tmdb_votes: 500}
+          - {imdb_id: tt3, lookup_status: found, tmdb_id: 3, tmdb_title: C, tmdb_title_special_chars_flag: false, tmdb_rating_raw: 7.0, tmdb_votes: 500}
+          - {imdb_id: tt4, lookup_status: not_found}
+      - input: ref('stg_snapshot')
+        rows:
+          - {snapshot_date: 2026-12-22}
+    expect:
+      rows:
+        - {imdb_id: tt1, title_special_chars_flag: true}
+        - {imdb_id: tt2, title_special_chars_flag: true}
+        - {imdb_id: tt3, title_special_chars_flag: false}
+        - {imdb_id: tt4, title_special_chars_flag: false}
+
   - name: comparison_band_edges
     description: >
       Band assignment at each edge for all four band columns, with the bands chosen after

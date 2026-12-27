@@ -2,7 +2,7 @@
 -- IMDb titles), except rating_without_title, which counts IMDb ratings whose ID is not in
 -- title.basics (such titles cannot be in scope). Reads int_movie_comparison, stg_snapshot and,
 -- for that one check, stg_imdb_ratings_without_title. Each row says how the problem was
--- handled: excluded, flagged, grouped as Unknown, IMDb value used, dropped, or kept.
+-- handled: excluded, flagged, grouped as Unknown, IMDb value used, cleaned, dropped, or kept.
 
 with movies as (
 
@@ -79,6 +79,13 @@ checks as (
     select 'invalid_tmdb_release_date',
         count(*) filter (where release_date_invalid_flag),
         'TMDB date invalid or in the future; set to NULL, so no year mismatch is checked'
+    from movies
+
+    union all
+    select 'title_special_characters',
+        count(*) filter (where title_special_chars_flag),
+        'tabs, newlines, other control characters, zero-width characters or non-breaking spaces in '
+            || 'the IMDb or TMDB title; replaced or removed in staging (ordinary spaces not counted)'
     from movies
 
     union all

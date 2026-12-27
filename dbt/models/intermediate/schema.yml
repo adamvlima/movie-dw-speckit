@@ -26,6 +26,9 @@ models:
         description: IMDb primary title (IMDb is the source of truth for titles).
       - name: original_title
         description: IMDb original-language title; also accepted as a match by int_movie_comparison.title_mismatch_flag.
+      - name: title_special_chars_flag
+        description: True when the raw IMDb primary or original title contained special characters (tab, newline, other control character, zero-width character, non-breaking space); from stg_imdb_movies.
+        data_tests: [not_null]
       - name: start_year
         description: IMDb release year; NULL when missing or invalid (excluded later as missing_release_year).
       - name: start_year_invalid_flag
@@ -88,6 +91,9 @@ models:
         description: TMDB release year, kept for audit of the year mismatch.
       - name: title_mismatch_flag
         description: True only when there is a TMDB title and it matches neither the IMDb primary nor original title (after trim and lower-case); false otherwise, including when there is no TMDB title.
+        data_tests: [not_null]
+      - name: title_special_chars_flag
+        description: True when the raw IMDb title (primary or original) or the raw TMDB title contained special characters (tab, newline, other control character, zero-width character, non-breaking space) that staging replaced or removed. Ordinary spaces do not set it. Counted in mart_data_quality as title_special_characters.
         data_tests: [not_null]
       - name: year_mismatch_flag
         description: True only when both years are present and differ; false otherwise (a missing TMDB year is counted in invalid_tmdb_release_date).

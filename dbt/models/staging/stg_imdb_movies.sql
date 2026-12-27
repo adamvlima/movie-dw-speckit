@@ -10,6 +10,10 @@ with source as (
         {{ clean_text('"titleType"') }} as title_type,
         {{ clean_text('"primaryTitle"') }} as primary_title,
         {{ clean_text('"originalTitle"') }} as original_title,
+        (
+            {{ has_special_text_chars('"primaryTitle"') }}
+            or {{ has_special_text_chars('"originalTitle"') }}
+        ) as title_special_chars_flag,
         {{ clean_text('"isAdult"') }} as is_adult_text,
         {{ clean_text('"startYear"') }} as start_year_text,
         {{ clean_text('"runtimeMinutes"') }} as runtime_text,
@@ -41,6 +45,7 @@ select
     title_type,
     primary_title,
     original_title,
+    title_special_chars_flag,
     case is_adult_text when '1' then true when '0' then false end as is_adult,
     case
         when start_year_candidate between 1870 and year(current_date) then start_year_candidate
