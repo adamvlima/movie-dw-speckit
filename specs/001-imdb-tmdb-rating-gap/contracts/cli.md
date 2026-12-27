@@ -23,7 +23,10 @@ unfinished `data/next/` and runs every step. Plain `rebuild` resumes an unfinish
 2. **Fetch IMDb**: download `title.basics.tsv.gz` and `title.ratings.tsv.gz` to
    `data/next/raw/imdb/`, and write `snapshot_date` to `data/next/raw/manifest.json`. On a resume
    where the files are already present, skip this step.
-3. **Build scope**: `dbt build --select +int_movie_scope` against `data/next/warehouse.duckdb`.
+3. **Build scope**: `dbt build --select +int_movie_scope +stg_imdb_ratings_without_title --indirect-selection cautious`
+   against `data/next/warehouse.duckdb`. This includes the ratings guard: if more than
+   `max_ratings_without_title_share` of IMDb ratings have no title, the build fails (exit 4)
+   before any TMDB request.
 4. **Fetch TMDB**: for each scope ID with no `found` or `not_found` record, look it up and append
    to `data/next/raw/tmdb/lookups.jsonl`. Then update the manifest counts.
 5. **Failure limit**: if `failed / scope_size > tmdb_failure_limit`, exit with code 3.
@@ -65,5 +68,6 @@ them from step order does not affect steps 1–6 or 9.
 | `tmdb_low_votes_below` | 100 | FR-012 |
 | `small_group_below` | 30 | FR-014 |
 | `tmdb_failure_limit` | 0.05 | FR-026 |
+| `max_ratings_without_title_share` | 0.005 | Constitution III (v2.1.0), spec Edge Cases |
 | `largest_gaps_per_direction` | 20 | FR-019 |
 | `rating_bands`, `imdb_votes_bands`, `tmdb_votes_bands`, `runtime_bands` | see research R-10 | FR-019 |

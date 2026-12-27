@@ -37,7 +37,8 @@ models:
     description: >
       One row per rated IMDb title. The rating is an exact DECIMAL(3,1) (research R-08) and
       votes an integer. Duplicate rule: the file is unique on tconst; if a duplicate appears,
-      the first row in file order is kept.
+      the first row in file order is kept. Ratings whose ID is not in title.basics are left out
+      (they cannot be in scope) and listed in stg_imdb_ratings_without_title.
     columns:
       - name: imdb_id
         description: IMDb title identifier. Primary key; refers to stg_imdb_movies.
@@ -126,3 +127,21 @@ models:
         description: In-scope movies whose latest TMDB lookup failed.
       - name: tmdb_failure_share
         description: tmdb_failed divided by the scope size (0 to 1).
+
+  - name: stg_imdb_ratings_without_title
+    description: >
+      One row per IMDb rating whose ID is not in title.basics (a removed or merged title, or the
+      two IMDb files refreshed out of step). Kept in raw, left out of stg_imdb_ratings, and
+      counted in mart_data_quality as rating_without_title. Same parsing and duplicate rule as
+      stg_imdb_ratings.
+    columns:
+      - name: imdb_id
+        description: IMDb title identifier from title.ratings, not found in title.basics. Primary key.
+        data_tests: [unique, not_null]
+      - name: imdb_rating
+        description: IMDb average rating (exact DECIMAL(3,1)); NULL if unparseable.
+        data_tests:
+          - rating_between_1_and_10
+      - name: imdb_votes
+        description: Number of IMDb votes.
+        data_tests: [non_negative]

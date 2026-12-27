@@ -5,7 +5,9 @@ Steps, in order:
 1. Check: settings and ``--var`` overrides are valid, and ``TMDB_API_TOKEN`` is set (before any
    download). Then resume the unfinished ``next/``, or start a new one (``--fresh`` deletes it).
 2. Fetch IMDb into ``next/raw/imdb/`` (files already present are skipped).
-3. ``dbt build --select +int_movie_scope --indirect-selection cautious``: builds the scope.
+3. ``dbt build --select +int_movie_scope +stg_imdb_ratings_without_title --indirect-selection
+   cautious``: builds the scope, and the IMDb ratings left out for having no title, so the
+   ratings guard (``max_ratings_without_title_share``) fails the run before any TMDB request.
    Cautious selection leaves out tests that also need unselected models, such as
    ``stg_tmdb_movies``, which has no data before step 4.
 4. Fetch TMDB for every scope ID without a ``found`` or ``not_found`` record.
@@ -87,7 +89,8 @@ def rebuild(fresh: bool = False, overrides: Iterable[tuple[str, str]] = ()) -> N
     fetch_imdb.fetch(next_dir)
 
     _log("[3/9] dbt build: scope")
-    run_dbt(["build", "--select", "+int_movie_scope", "--indirect-selection", "cautious"], next_dir, vars_json)
+    run_dbt(["build", "--select", "+int_movie_scope", "+stg_imdb_ratings_without_title",
+             "--indirect-selection", "cautious"], next_dir, vars_json)
 
     _log("[4/9] fetch TMDB lookups  [5/9] apply the failure limit")
     fetch_tmdb.fetch(snapshot_dir=next_dir, client=client, failure_limit=values["tmdb_failure_limit"])

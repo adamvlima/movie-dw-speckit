@@ -19,6 +19,9 @@ vars:
   tmdb_exclude_below_votes: 1       # FR-013: excluded below this many TMDB votes
   tmdb_low_votes_below: 100         # FR-012: flagged below this many TMDB votes
   tmdb_failure_limit: 0.05          # FR-026: stop the run above this share of failed lookups
+  # IMDb
+  max_ratings_without_title_share: 0.005  # constitution III: fail the build above this share of
+                                          # IMDb ratings whose ID is not in title.basics
   # Summaries
   small_group_below: 30             # FR-014: groups below this size are flagged
   largest_gaps_per_direction: 20    # FR-019: movies per direction in mart_largest_gaps

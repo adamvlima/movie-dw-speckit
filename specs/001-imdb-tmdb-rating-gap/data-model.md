@@ -60,6 +60,25 @@ file order is kept, and the rule is written in the model's description.
 | `imdb_rating` | decimal(3,1) | range 1–10 |
 | `imdb_votes` | integer | ≥ 0 (`non_negative`) |
 
+Only ratings whose `imdb_id` is in `stg_imdb_movies` are kept; the others go to
+`stg_imdb_ratings_without_title`. The singular test `assert_imdb_ratings_split_adds_up` checks
+that raw distinct IDs = kept + without title, with no overlap.
+
+### `stg_imdb_ratings_without_title`: one row per IMDb rating with no title
+
+IMDb ratings whose ID is not in `title.basics` (a removed or merged title, or the two files
+refreshed out of step). They cannot be in scope. Kept in raw, counted in `mart_data_quality` as
+`rating_without_title`. Same columns, parsing and duplicate rule as `stg_imdb_ratings`.
+Guard (constitution III, v2.1.0): the singular test `assert_ratings_without_title_within_limit`
+fails the build when this model's row count divided by the raw distinct rating IDs is above
+`max_ratings_without_title_share` (default 0.005). It runs in rebuild step 3.
+
+| Column | Type | Rule / test |
+|---|---|---|
+| `imdb_id` | text | **PK** (unique, not_null); by definition not in `stg_imdb_movies` |
+| `imdb_rating` | decimal(3,1) | range 1–10 |
+| `imdb_votes` | integer | ≥ 0 (`non_negative`) |
+
 ### `stg_tmdb_movies`: one row per IMDb ID looked up
 
 One staging model for the one raw TMDB table. Under the amended Principle II (plan C2), TMDB

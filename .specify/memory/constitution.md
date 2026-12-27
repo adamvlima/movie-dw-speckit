@@ -1,22 +1,22 @@
 <!--
 Sync Impact Report
-- Version change: 1.1.0 → 2.0.0 (MAJOR: Principle II redefined; three rules no longer apply to
-  raw models, and raw models are now forbidden from carrying data tests, which is backward
-  incompatible with raw tests that v1.1.0 required)
+- Version change: 2.0.0 → 2.1.0 (MINOR: Principle III's one-row-per-source-ID rule is expanded
+  with a narrow, tested exception; every model that met the 2.0.0 rule still meets it, so the
+  change is backward compatible)
 - Modified principles:
-  - II. Test Integrity (NON-NEGOTIABLE):
-    - added: raw models are a copy of the source with no data tests; testing starts at staging;
-      raw models still need descriptions (Principle I)
-    - primary-key rule now covers staging, intermediate and mart models only
-    - relationships rule now covers foreign keys between staging, intermediate and mart models
-    - rating 1–10 rule now covers staging, intermediate and mart models only
-    - wording fix: joined a broken line in the dates/ratings rule (no change in meaning)
+  - III. Explicit Handling of Messy Data (Staging):
+    - "exactly one row per source ID" now holds across a staging model and, where it documents
+      one, a companion model for rows it leaves out
+    - a companion model is allowed only for rows that can never be matched, and MUST come with a
+      split test (raw distinct IDs = kept + left out, no overlap), a reported count in a mart and
+      a configurable maximum share that stops the build
 - Added sections: none
 - Removed sections: none
-- Reason: approved by the user on 2026-12-22 after /speckit-analyze findings C1 and C2 for feature
-  001-imdb-tmdb-rating-gap
-- Earlier amendment: 1.0.0 → 1.1.0 (2026-12-21) allowed null staging titles for looked-up records
-  that were not found, provided the row has an IMDb ID
+- Reason: approved by the user on 2026-12-27. Real IMDb downloads on 2026-12-22 and 2026-12-27
+  had 9 and 52 ratings whose ID is not in title.basics, which failed the staging relationships
+  test (feature 001-imdb-tmdb-rating-gap, stg_imdb_ratings / stg_imdb_ratings_without_title)
+- Earlier amendments: 1.1.0 → 2.0.0 (2026-12-22) raw models carry no data tests; 1.0.0 → 1.1.0
+  (2026-12-21) null staging titles allowed for looked-up records that were not found
 - Follow-up TODOs: none
 -->
 
@@ -61,8 +61,15 @@ Rationale: tests are the only evidence that the warehouse is correct; loosening 
 Staging:
 
 - `\N` and empty strings MUST become NULL; string fields MUST be trimmed on both sides.
-- Each staging model MUST have exactly one row per source ID (IMDb ID or TMDB ID). Duplicates are
-  removed by a rule documented in the model's description.
+- Each source ID (IMDb ID or TMDB ID) MUST have exactly one row in its staging model or, where
+  the model documents one, in that model's companion model for rows it leaves out (for example
+  `stg_imdb_ratings` and `stg_imdb_ratings_without_title`). Duplicates are removed by a rule
+  documented in the model's description.
+- A companion model is allowed only for rows that can never be matched (for example an IMDb
+  rating whose ID is not in `title.basics`). It MUST come with:
+  - a singular test proving that raw distinct IDs = kept + left out, with no overlap;
+  - the left-out count reported in a mart;
+  - a configurable maximum share of left-out IDs that fails the build when exceeded.
 - Dates and years MUST be valid and not in the future. Invalid values become NULL and are flagged
   in a column; rows are not silently dropped.
 - A TMDB rating of 0 with no votes means "no rating" and MUST become NULL.
@@ -134,4 +141,4 @@ The agent also MUST:
 - Compliance is checked at the plan stage (Constitution Check) and again during review of each
   change; `/speckit-analyze` flags conflicts with the constitution as critical.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-22
+**Version**: 2.1.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-27

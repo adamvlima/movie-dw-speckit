@@ -107,7 +107,7 @@ def test_steps_run_in_contract_order_and_swap_on_success(steps, current, data_ro
     assert main(["rebuild"]) == 0
     assert steps.calls == [
         "fetch_imdb",
-        "dbt build --select +int_movie_scope --indirect-selection cautious",
+        "dbt build --select +int_movie_scope +stg_imdb_ratings_without_title --indirect-selection cautious",
         "fetch_tmdb",
         "dbt build",
         "export_csv",
@@ -236,7 +236,7 @@ def test_removing_the_delivery_steps_leaves_steps_1_to_6_and_9_working(steps, cu
     assert main(["rebuild"]) == 0
     assert steps.calls == [
         "fetch_imdb",
-        "dbt build --select +int_movie_scope --indirect-selection cautious",
+        "dbt build --select +int_movie_scope +stg_imdb_ratings_without_title --indirect-selection cautious",
         "fetch_tmdb",
         "dbt build",
     ]
@@ -258,3 +258,14 @@ def test_standalone_delivery_commands_use_the_chosen_snapshot(steps, data_root, 
 def test_standalone_delivery_failure_exits_5(steps, command):
     steps.fail["report" if command == "report" else "export_csv"] = FileNotFoundError("no warehouse")
     assert main([command]) == 5
+
+
+@pytest.mark.parametrize("value", ["-0.1", "1.5", "abc"])
+def test_bad_ratings_without_title_share_exits_2(steps, current, value):
+    assert main(["rebuild", "--var", f"max_ratings_without_title_share={value}"]) == 2
+    assert steps.calls == []
+
+
+def test_ratings_without_title_share_reaches_dbt(steps):
+    assert main(["rebuild", "--var", "max_ratings_without_title_share=0.01"]) == 0
+    assert json.loads(steps.dbt_vars[0]) == {"max_ratings_without_title_share": 0.01}

@@ -155,6 +155,13 @@ excluded movie has exactly one primary reason, and that counts per reason are sh
   genre group in the genre summary; the count is reported.
 - **Missing or invalid release year**: the movie is excluded with reason "missing release year";
   the count is reported.
+- **IMDb rating without an IMDb title** (an ID in the ratings file that is not in the titles
+  file, e.g. a removed or merged title, or the two files refreshed out of step): the rating is
+  kept in the raw data but left out of the cleaned ratings, because such a title can never be in
+  scope; the count is reported in the data-quality report. If more than 0.5% of ratings
+  (configurable) have no title, the download is treated as broken and the run stops before any
+  TMDB request. Found on 2026-12-22: 9 such ratings, each with at most 92 votes; on 2026-12-27:
+  52 (about 0.003%).
 - **Title or year differs between IMDb and TMDB**: the IMDb value is used and the disagreement is
   flagged on the movie.
 - **Ties at the scope boundary** (several movies with the same IMDb vote count at position 1,000):

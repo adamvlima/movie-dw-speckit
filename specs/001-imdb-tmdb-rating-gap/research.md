@@ -104,7 +104,8 @@ alternatives that were considered. No NEEDS CLARIFICATION items remain.
 ## R-07 Where the scope is computed
 
 - **Decision**: Scope is the dbt model `int_movie_scope`, which uses the vars `min_imdb_votes`,
-  `scope_limit` and the movie type. The pipeline runs `dbt build --select +int_movie_scope` first,
+  `scope_limit` and the movie type. The pipeline runs `dbt build --select +int_movie_scope
+  +stg_imdb_ratings_without_title` first (the second part adds the ratings guard, 2026-12-27),
   reads the scope IDs from DuckDB, fetches TMDB for those IDs, then runs the full `dbt build`.
 - **Rationale**: The scope is defined once and reused by later specs (FR-004). Python never copies
   the logic.

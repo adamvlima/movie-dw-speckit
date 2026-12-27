@@ -1,6 +1,8 @@
 -- One row per data-quality check (FR-023, FR-024), counting in-scope movies only (never all
--- IMDb titles). Reads int_movie_comparison and stg_snapshot only. Each row says how the
--- problem was handled: excluded, flagged, grouped as Unknown, IMDb value used, or kept.
+-- IMDb titles), except rating_without_title, which counts IMDb ratings whose ID is not in
+-- title.basics (such titles cannot be in scope). Reads int_movie_comparison, stg_snapshot and,
+-- for that one check, stg_imdb_ratings_without_title. Each row says how the problem was
+-- handled: excluded, flagged, grouped as Unknown, IMDb value used, dropped, or kept.
 
 with movies as (
 
@@ -78,6 +80,13 @@ checks as (
         count(*) filter (where release_date_invalid_flag),
         'TMDB date invalid or in the future; set to NULL, so no year mismatch is checked'
     from movies
+
+    union all
+    select 'rating_without_title',
+        count(*),
+        'IMDb ratings whose ID is not in title.basics (all IMDb titles, not only in-scope); '
+            || 'dropped in staging, cannot be in scope'
+    from {{ ref('stg_imdb_ratings_without_title') }}
 
 )
 

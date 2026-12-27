@@ -85,6 +85,7 @@ for one run.
 | `tmdb_low_votes_below` | 100 | Movies with fewer TMDB votes are kept but flagged as low-votes |
 | `small_group_below` | 30 | Groups with fewer movies are marked as small (noisy averages) |
 | `tmdb_failure_limit` | 0.05 | The rebuild stops if more than this share of TMDB lookups fail |
+| `max_ratings_without_title_share` | 0.005 | The rebuild stops (exit 4, before any TMDB request) if more than this share of IMDb ratings have no title in `title.basics` |
 | `largest_gaps_per_direction` | 20 | Movies listed in each direction of the largest gaps |
 | `rating_bands` | <6.5, 6.5-6.9, 7.0-7.4, 7.5-7.9, 8.0+ | IMDb rating bands |
 | `imdb_votes_bands` | <350k, 350k-499k, 500k-749k, 750k-999k, 1M+ | IMDb votes bands |

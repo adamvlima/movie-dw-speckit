@@ -246,7 +246,9 @@ models:
   - name: mart_data_quality
     description: >
       One row per data-quality check (FR-023, FR-024), counting in-scope movies only, with how
-      each problem was handled. Reads int_movie_comparison and stg_snapshot only.
+      each problem was handled. The exception is rating_without_title, which counts IMDb ratings
+      whose ID is not in title.basics (they cannot be in scope). Reads int_movie_comparison,
+      stg_snapshot and stg_imdb_ratings_without_title.
     columns:
       - name: check_name
         description: Name of the check. Primary key.
@@ -266,11 +268,12 @@ models:
                   - multiple_tmdb_results
                   - tmdb_lookup_failed
                   - invalid_tmdb_release_date
+                  - rating_without_title
       - name: affected_count
-        description: Number of in-scope movies the check applies to.
+        description: Number of in-scope movies the check applies to (for rating_without_title, number of IMDb ratings with no title).
         data_tests: [not_null, non_negative]
       - name: handling
-        description: What the pipeline did - excluded, flagged, grouped as Unknown, IMDb value used, or kept.
+        description: What the pipeline did - excluded, flagged, grouped as Unknown, IMDb value used, dropped, or kept.
         data_tests: [not_null]
       - name: snapshot_date
         description: Date the ratings were captured (FR-005).

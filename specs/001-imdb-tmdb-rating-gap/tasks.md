@@ -173,6 +173,11 @@ marts read `int_movie_comparison`.
   - `stg_imdb_ratings.imdb_votes`, tested with `non_negative`
 
   Add the model to `dbt/models/staging/schema.yml`.
+  Added 2026-12-27 (a real download had 9 ratings with no title): keep only ratings whose ID is in
+  `stg_imdb_movies`; list the rest in `stg_imdb_ratings_without_title` (data-model.md), and check
+  the split with `dbt/tests/assert_imdb_ratings_split_adds_up.sql`. Guard (constitution v2.1.0):
+  `dbt/tests/assert_ratings_without_title_within_limit.sql` fails the build above
+  `max_ratings_without_title_share` (default 0.005), in rebuild step 3.
 - [X] T021 Create `dbt/models/staging/stg_tmdb_movies.sql` from `raw_tmdb_lookups`:
   - keep the latest attempt per `imdb_id`
   - pick the primary TMDB movie (most votes, then lowest `tmdb_id`)
@@ -266,7 +271,7 @@ marts read `int_movie_comparison`.
   - exit 0 swaps the snapshot
   - `status` reports the snapshot date and whether there is an unfinished `next/`
 - [X] T029 Implement `pipeline/rebuild.py` and wire `rebuild` and `status` into `pipeline/__main__.py`, so that T028 passes:
-  - steps 1–6 and 9 of contracts/cli.md: check → fetch IMDb → `dbt build --select +int_movie_scope` → fetch TMDB → failure limit → `dbt build` → swap
+  - steps 1–6 and 9 of contracts/cli.md: check → fetch IMDb → `dbt build --select +int_movie_scope +stg_imdb_ratings_without_title` → fetch TMDB → failure limit → `dbt build` → swap
   - dbt runs as a subprocess: `uv run dbt build --project-dir dbt --profiles-dir dbt`, with `MOVIE_DW_SNAPSHOT_DIR=data/next` and `--vars` from the settings
   - the partial build in step 3 adds `--indirect-selection cautious`, so tests that also depend on unselected models (e.g. `stg_tmdb_movies.imdb_id` → `stg_imdb_movies`) are not run before the TMDB lookups exist (found in T023)
   - map errors to the exit codes in contracts/cli.md
@@ -312,7 +317,7 @@ excluded total. `mart_excluded_movies` covers every non-analysed scope movie exa
 
 - [X] T033 [US4] Create `dbt/models/marts/mart_excluded_movies.sql` from `int_movie_comparison` where `NOT is_analysed`, with the columns in contracts/marts.md → `mart_excluded_movies`. PK is `imdb_id`, with `relationships` → `int_movie_comparison.imdb_id`; `mart_excluded_movies.tmdb_id` (nullable) gets `relationships` → `int_movie_comparison.tmdb_id` (constitution II); `exclusion_reason` gets `accepted_values` for the six reasons. `release_year` may be NULL: the `release_year` column description must say this mart only lists excluded movies and doesn't depend on the year (plan A1). Add the model to `dbt/models/marts/schema.yml`.
 - [X] T034 [US4] Create `dbt/models/marts/mart_reconciliation.sql`, with one row and the columns in contracts/marts.md → `mart_reconciliation`. `scope_size` comes from `int_movie_scope`, and there is one count column per reason. Test `reconciles` with `accepted_values: [true]`. Add the model to `dbt/models/marts/schema.yml`.
-- [X] T035 [US4] Create `dbt/models/marts/mart_data_quality.sql` from `int_movie_comparison` and `stg_snapshot` only, with one row per check from contracts/marts.md → `mart_data_quality`. Every check counts in-scope movies only; `missing_year` includes years flagged invalid, and `invalid_imdb_year` counts `start_year_invalid_flag`. Each row has `affected_count` and a `handling` text: excluded / flagged / grouped as Unknown / IMDb value used. Include `shared_tmdb_id`: the number of analysed movies whose `tmdb_id` is also used by another in-scope IMDb ID (handling: kept and reported). PK is `check_name`. Add the model to `dbt/models/marts/schema.yml`.
+- [X] T035 [US4] Create `dbt/models/marts/mart_data_quality.sql` from `int_movie_comparison` and `stg_snapshot` (plus `stg_imdb_ratings_without_title` for the `rating_without_title` check, added 2026-12-27), with one row per check from contracts/marts.md → `mart_data_quality`. Every check counts in-scope movies only; `missing_year` includes years flagged invalid, and `invalid_imdb_year` counts `start_year_invalid_flag`. Each row has `affected_count` and a `handling` text: excluded / flagged / grouped as Unknown / IMDb value used. Include `shared_tmdb_id`: the number of analysed movies whose `tmdb_id` is also used by another in-scope IMDb ID (handling: kept and reported). PK is `check_name`. Add the model to `dbt/models/marts/schema.yml`.
 - [X] T036 [US4] Create the singular tests `dbt/tests/assert_reconciliation_adds_up.sql` and `dbt/tests/assert_every_scope_movie_once.sql`:
   - analysed + excluded = scope size
   - per-reason counts sum to the excluded total

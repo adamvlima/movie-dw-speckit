@@ -68,7 +68,8 @@ per exclusion reason: `excluded_no_imdb_rating`, `excluded_missing_release_year`
 ## `mart_data_quality` (FR-023, FR-024)
 
 `check_name` (PK), `affected_count`, `handling`, `snapshot_date`. Every check counts in-scope
-movies only (not all IMDb titles). `missing_year` includes years made NULL as invalid;
+movies only (not all IMDb titles), except `rating_without_title`, which counts IMDb ratings whose
+ID is not in `title.basics` (dropped in staging; such titles cannot be in scope). `missing_year` includes years made NULL as invalid;
 `invalid_imdb_year` is the subset of those. The checks are:
 
 - `missing_genre`
@@ -81,3 +82,4 @@ movies only (not all IMDb titles). `missing_year` includes years made NULL as in
 - `multiple_tmdb_results`
 - `tmdb_lookup_failed`
 - `invalid_tmdb_release_date`
+- `rating_without_title` (IMDb ratings with no title; all IMDb titles, not only in-scope)

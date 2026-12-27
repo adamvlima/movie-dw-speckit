@@ -20,7 +20,7 @@ DBT_PROJECT_FILE = REPO_ROOT / "dbt" / "dbt_project.yml"
 
 BAND_VARS = ("rating_bands", "imdb_votes_bands", "tmdb_votes_bands", "runtime_bands")
 
-# Lower bounds (inclusive) for numeric settings; tmdb_failure_limit is also capped at 1.
+# Lower bounds (inclusive) for numeric settings; the share settings are also capped at 1.
 _MINIMUMS: dict[str, float] = {
     "scope_limit": 1,
     "min_imdb_votes": 0,
@@ -28,6 +28,7 @@ _MINIMUMS: dict[str, float] = {
     "tmdb_low_votes_below": 0,
     "small_group_below": 1,
     "tmdb_failure_limit": 0,
+    "max_ratings_without_title_share": 0,
     "largest_gaps_per_direction": 1,
 }
 
@@ -102,8 +103,9 @@ def _validate(values: Mapping[str, Any]) -> None:
             raise ConfigError(f"{key} must be a number")
         if value < minimum:
             raise ConfigError(f"{key} must be at least {minimum}")
-    if values.get("tmdb_failure_limit", 0) > 1:
-        raise ConfigError("tmdb_failure_limit must be a share between 0 and 1")
+    for key in ("tmdb_failure_limit", "max_ratings_without_title_share"):
+        if values.get(key, 0) > 1:
+            raise ConfigError(f"{key} must be a share between 0 and 1")
     for key in BAND_VARS:
         if key in values:
             _check_bands(key, values[key])

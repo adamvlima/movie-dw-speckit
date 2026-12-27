@@ -84,7 +84,7 @@ copy of the source with no data tests; testing starts at staging.
 | II. Dates/ratings not null in marts | The release year may be NULL in staging only. Intermediate excludes movies with no valid year (reason `missing_release_year`), so ratings and year are not null in every mart that depends on them, `mart_largest_gaps` included. `mart_excluded_movies.release_year` may be NULL, because that mart doesn't depend on the year (A1). See C3. | Pass |
 | II. Never weaken tests | Recorded as a rule for implementation. A failing test is fixed in the logic or brought to the user. | Pass |
 | III. Messy data in staging | `\N`/empty → NULL and trimming are done in each staging model. Years outside 1870–current year become NULL and are flagged. TMDB rating 0 with 0 votes → NULL. | Pass |
-| III. One row per source ID | Staging removes duplicates with documented rules (C1). Raw keeps every row. | Pass after C1 |
+| III. One row per source ID | Staging removes duplicates with documented rules (C1). Raw keeps every row. IMDb ratings with no title go to the companion model `stg_imdb_ratings_without_title` (constitution v2.1.0), with the split test, the `rating_without_title` count in `mart_data_quality` and the `max_ratings_without_title_share` guard. | Pass after C1; v2.1.0 companion model (2026-12-27) |
 | III. Match on IMDb ID; IMDb wins; flag disagreements | `int_movie_comparison` joins on `imdb_id` only. IMDb title and year win, with `title_mismatch_flag` and `year_mismatch_flag`. | Pass |
 | III. Unmatched rows reported | `mart_excluded_movies` and `mart_reconciliation`. | Pass |
 | IV. DuckDB only, local | Yes. | Pass |
