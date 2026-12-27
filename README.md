@@ -89,7 +89,7 @@ for one run.
 | `largest_gaps_per_direction` | 20 | Movies listed in each direction of the largest gaps |
 | `rating_bands` | <6.5, 6.5-6.9, 7.0-7.4, 7.5-7.9, 8.0+ | IMDb rating bands |
 | `imdb_votes_bands` | <350k, 350k-499k, 500k-749k, 750k-999k, 1M+ | IMDb votes bands |
-| `tmdb_votes_bands` | <1k, 1k-4.9k, 5k-9.9k, 10k+ | TMDB votes bands |
+| `tmdb_votes_bands` | <5k, 5k-9.9k, 10k-19.9k, 20k+ | TMDB votes bands |
 | `runtime_bands` | <90, 90-119, 120-149, 150+ | Runtime bands, in minutes |
 
 ## Tests

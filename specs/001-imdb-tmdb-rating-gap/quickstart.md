@@ -49,3 +49,24 @@ cd dbt && uv run dbt build --profiles-dir .   # against the current snapshot
 ```
 
 All tests must pass. No test may be weakened or skipped to make it pass (constitution II).
+
+## Validation run (2026-12-27, T052)
+
+Snapshot `data/current`, dated 2026-12-27, from `uv run python -m pipeline rebuild --fresh`:
+exit 0 in **8 min 40 s** (520 s), within the plan's under-15-minutes goal. 1,000 TMDB lookups,
+0 failed; dbt 24/24 at step 3 and 191/191 at step 6; CSV export and report written. (The ratings
+guard, committed right after this run, adds one test to step 3; it passes on this snapshot.)
+
+| # | Result | Evidence |
+|---|---|---|
+| V1 | Pass | scope 1,000 = analysed 1,000 + excluded 0; per-reason counts sum to 0; `reconciles = true` |
+| V2 | Pass | 12/12 dbt unit tests; 0 of 1,000 movies with a wrong signed gap, absolute gap, `higher_on` or scale; spot check The Shawshank Redemption 9.3 − 8.7 = 0.6 (IMDb) |
+| V3 | Pass | 1 row, 15 columns, none empty, snapshot 2026-12-27; the report opens with "The two ratings are 0.216 points apart on average" |
+| V4 | Pass | tt0027977 has 3 genres and counts in all 3; genre counts 2,687 = expanded genre rows; small-group flag right in every genre and decade group |
+| V5 | Pass | 4 dimensions (5, 5, 4, 4 bands); 20 largest gaps per direction |
+| V6 | Pass | 0 excluded movies, so 0 rows without exactly one valid reason |
+| V7 | Pass | all 9 CSVs equal their tables row for row and value for value; every overall-summary value appears in the report |
+| V8 | Pass | `dbt build` on a scratch copy (192/192): `mart_movie_gap` (1,000 rows), `mart_excluded_movies` (0) and `mart_reconciliation` (1) identical to `data/current` |
+| V9 | Not run yet | needs a separate data root and about 10,000 TMDB requests; waiting for the user's go-ahead |
+| V10 | Pass | `uv run pytest`: 108 passed (simulated 5xx, 429 and 401; failure limit; safe swap; resume) |
+| V11 | Pass | title.basics 13,105,802 and title.ratings 1,748,309 file lines (minus header) = raw rows; all 1,000 found lookups have budget, revenue and credits |

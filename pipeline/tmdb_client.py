@@ -54,6 +54,8 @@ class TmdbClient:
         self._jitter = jitter
         self._base_url = base_url.rstrip("/")
         self._last_request: float | None = None
+        # Counts for the whole run, recorded in the manifest by fetch_tmdb.
+        self.stats: dict[str, float] = {"rate_limited_429": 0, "rate_limit_wait_seconds": 0.0, "retried_errors": 0}
 
     # Public calls ---------------------------------------------------------------------------
 
@@ -110,7 +112,10 @@ class TmdbClient:
                 status = error.code
                 if status == 429:
                     wait = self._retry_after(error)
-                    time.sleep(wait if wait is not None else rate_limit_wait)
+                    wait = wait if wait is not None else rate_limit_wait
+                    self.stats["rate_limited_429"] += 1
+                    self.stats["rate_limit_wait_seconds"] += wait
+                    time.sleep(wait)
                     rate_limit_wait = min(rate_limit_wait * 2, RATE_LIMIT_MAX_SECONDS)
                     continue
                 if status == 404:
@@ -125,5 +130,6 @@ class TmdbClient:
             failures += 1
             if failures > MAX_FAILURE_RETRIES:
                 raise LookupFailed(f"{last_error} for {path} after {MAX_FAILURE_RETRIES} retries", http_status=status)
+            self.stats["retried_errors"] += 1
             base = 2.0 ** (failures - 1)
             time.sleep(base * (1 + 0.25 * self._jitter()))

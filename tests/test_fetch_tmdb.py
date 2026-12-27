@@ -254,3 +254,13 @@ def test_fetch_reads_scope_from_warehouse_when_not_given(next_dir):
     client = FakeClient(finds={"tt9": find_body(9)})
     fetch_tmdb.fetch(snapshot_dir=next_dir, client=client, failure_limit=0.05, now=Clock(), log=lambda m: None)
     assert client.find_calls == ["tt9"]
+
+
+def test_run_records_429s_and_retries_from_the_client(next_dir):
+    client = FakeClient(finds={"tt1": find_body()})
+    client.stats = {"rate_limited_429": 4, "rate_limit_wait_seconds": 9.5, "retried_errors": 2}
+    run(next_dir, client, ["tt1"])
+    last = snapshot.read_manifest(next_dir)["runs"][-1]
+    assert last["rate_limited_429"] == 4
+    assert last["rate_limit_wait_seconds"] == 9.5
+    assert last["retried_errors"] == 2

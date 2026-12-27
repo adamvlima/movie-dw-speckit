@@ -1,4 +1,4 @@
-# Profiling: IMDb data (T023)
+# Profiling: IMDb data (T023) and TMDB data (T051)
 
 **Snapshot**: `data/next`, snapshot date 2026-12-22 (IMDb files downloaded 2026-12-22 09:23 UTC).
 **Built**: `dbt build --select +stg_imdb_movies +stg_imdb_ratings +stg_snapshot --indirect-selection cautious`.
@@ -337,3 +337,180 @@ select 'imdb_votes' as dimension, 'A' as option, case when imdb_votes < 300000 t
 | imdb_votes | R-10 start | 4 500k-999k | 303 | 303 |
 | imdb_votes | R-10 start | 5 1M+ | 92 | 92 |
 
+
+---
+
+# Profiling: TMDB data (T051)
+
+**Snapshot**: `data/current`, snapshot date 2026-12-27, from the full `rebuild --fresh` of
+2026-12-27 (steps 1–9 including CSV export and report; exit 0 in 8 min 40 s; 1,000 TMDB lookups,
+0 failed; dbt 24/24 at step 3 and 191/191 at step 6).
+
+Every result below comes from a DuckDB aggregate query against `data/current/warehouse.duckdb`,
+over the 1,000 in-scope movies (`int_movie_comparison`), joined to `stg_tmdb_movies` where
+needed. The only row lists are the one movie under 1,000 TMDB votes and 10 title examples.
+
+## Summary
+
+- **Lookups are clean**: all 1,000 found, each with exactly 1 TMDB movie result; no errors, no
+  missing TMDB rating, no invalid release date. So `no_tmdb_match`, `no_tmdb_rating`,
+  `tmdb_lookup_failed` and `multiple_tmdb_results` are all 0 in the default run.
+- **TMDB votes are high**: median 8,669, 1st percentile 3,101. Only one movie is under 1,000:
+  *The Kashmir Files* (2022) with 116 TMDB votes against 580,634 IMDb votes, and a signed gap of
+  +1.2.
+- **The thresholds never trigger at scope 1,000**: nothing is below the exclusion minimum (1)
+  or the low-votes threshold (100); the lowest count, 116, sits just above it.
+- **The TMDB votes band `<1k` holds 1 movie**, so it is always a flagged small group with a
+  one-movie average (1.2). Option A (`<2.5k`) only raises it to 3.
+- **Title mismatches (21) are naming differences, not wrong matches**: matching is by IMDb ID,
+  and the differences are subtitles ("Star Wars: Episode V - The Empire Strikes Back" vs "The
+  Empire Strikes Back"), regional titles ("Sorcerer's Stone" vs "Philosopher's Stone") and
+  punctuation. 5 differ only in case or punctuation.
+- **Year mismatches (20) are release-date differences**: 19 movies are one year later on TMDB, 1
+  is two years later.
+- **TMDB rounding (FR-011)**: 963 of 1,000 raw TMDB ratings have more than one decimal; rounding
+  moves them by 0.024 on average and at most 0.05.
+
+## Proposals for the user (defaults unchanged until approved)
+
+1. **TMDB votes bands**: replace `<1k, 1k-4.9k, 5k-9.9k, 10k+` with option B,
+   `<5k, 5k-9.9k, 10k-19.9k, 20k+` (141 / 458 / 319 / 82 movies). No band is a small group, and
+   the bands split the busy upper range, which the current default lumps into one `10k+` band of
+   401. **Recommended.**
+2. **Low-votes threshold (FR-012, default 100)**: keep 100. Raising it to 500 would flag exactly
+   one movie (*The Kashmir Files*) at scope 1,000, but the spec fixes the default at 100, and
+   at larger scopes the flag already does its job. The movie stays visible in the largest-gaps
+   list either way.
+3. **Exclusion minimum (FR-013, default 1)**: keep 1. Nothing is near it.
+4. **Title and year mismatch rules**: keep as they are (flag, IMDb value wins). The 41 flags are
+   expected naming and release-date differences.
+
+### Decided (user, 2026-12-27)
+
+- TMDB votes bands: option B, `<5k, 5k-9.9k, 10k-19.9k, 20k+`, is now the default in
+  `dbt/dbt_project.yml`.
+- Low-votes threshold 100, exclusion minimum 1 and the mismatch rules are kept.
+
+## Queries and results (TMDB)
+### Lookup status and number of TMDB results (in scope)
+
+```sql
+select t.lookup_status, t.tmdb_result_count, count(*) as movies from int_movie_comparison c join stg_tmdb_movies t using (imdb_id) group by all order by all
+```
+
+| lookup_status | tmdb_result_count | movies |
+|---|---|---|
+| found | 1 | 1000 |
+
+### Lookup errors recorded (in scope)
+
+```sql
+select count(*) filter (where t.error is not null) as with_error, count(*) filter (where t.tmdb_rating_raw is null) as no_tmdb_rating, count(*) filter (where t.release_date_invalid_flag) as invalid_release_date from int_movie_comparison c join stg_tmdb_movies t using (imdb_id)
+```
+
+| with_error | no_tmdb_rating | invalid_release_date |
+|---|---|---|
+| 0 | 0 | 0 |
+
+### TMDB votes: percentiles (analysed movies)
+
+```sql
+select min(tmdb_votes) as min, quantile_disc(tmdb_votes, 0.01) as p01, quantile_disc(tmdb_votes, 0.05) as p05, quantile_disc(tmdb_votes, 0.10) as p10, quantile_disc(tmdb_votes, 0.25) as p25, quantile_disc(tmdb_votes, 0.50) as median, quantile_disc(tmdb_votes, 0.75) as p75, quantile_disc(tmdb_votes, 0.90) as p90, max(tmdb_votes) as max from int_movie_comparison where is_analysed
+```
+
+| min | p01 | p05 | p10 | p25 | median | p75 | p90 | max |
+|---|---|---|---|---|---|---|---|---|
+| 116 | 3101 | 4071 | 4581 | 6121 | 8669 | 13020 | 18858 | 42438 |
+
+### TMDB votes near the exclusion (1) and low-votes (100) limits
+
+```sql
+select count(*) filter (where tmdb_votes < 1) as below_1, count(*) filter (where tmdb_votes < 100) as below_100, count(*) filter (where tmdb_votes < 250) as below_250, count(*) filter (where tmdb_votes < 500) as below_500, count(*) filter (where tmdb_votes < 1000) as below_1000, count(*) filter (where tmdb_votes < 2000) as below_2000 from int_movie_comparison where is_analysed
+```
+
+| below_1 | below_100 | below_250 | below_500 | below_1000 | below_2000 |
+|---|---|---|---|---|---|
+| 0 | 0 | 1 | 1 | 1 | 2 |
+
+### Movies with fewer than 1,000 TMDB votes
+
+```sql
+select imdb_id, title, release_year, imdb_votes, tmdb_votes, imdb_rating, tmdb_rating, signed_gap from int_movie_comparison where is_analysed and tmdb_votes < 1000 order by tmdb_votes
+```
+
+| imdb_id | title | release_year | imdb_votes | tmdb_votes | imdb_rating | tmdb_rating | signed_gap |
+|---|---|---|---|---|---|---|---|
+| tt10811166 | The Kashmir Files | 2022 | 580634 | 116 | 8.4 | 7.2 | 1.2 |
+
+### TMDB votes bands: current default and options
+
+```sql
+with a as (select tmdb_votes v, absolute_gap g from int_movie_comparison where is_analysed), opts as ( select 'current' as opt, case when v < 1000 then '1 <1k' when v < 5000 then '2 1k-4.9k' when v < 10000 then '3 5k-9.9k' else '4 10k+' end as band, g from a union all select 'A', case when v < 2500 then '1 <2.5k' when v < 5000 then '2 2.5k-4.9k' when v < 10000 then '3 5k-9.9k' else '4 10k+' end, g from a union all select 'B', case when v < 5000 then '1 <5k' when v < 10000 then '2 5k-9.9k' when v < 20000 then '3 10k-19.9k' else '4 20k+' end, g from a ) select opt, band, count(*) as movies, round(avg(g), 4) as avg_absolute_gap from opts group by all order by opt, band
+```
+
+| opt | band | movies | avg_absolute_gap |
+|---|---|---|---|
+| A | 1 <2.5k | 3 | 1.2 |
+| A | 2 2.5k-4.9k | 138 | 0.2362 |
+| A | 3 5k-9.9k | 458 | 0.1996 |
+| A | 4 10k+ | 401 | 0.2204 |
+| B | 1 <5k | 141 | 0.2567 |
+| B | 2 5k-9.9k | 458 | 0.1996 |
+| B | 3 10k-19.9k | 319 | 0.2191 |
+| B | 4 20k+ | 82 | 0.2256 |
+| current | 1 <1k | 1 | 1.2 |
+| current | 2 1k-4.9k | 140 | 0.25 |
+| current | 3 5k-9.9k | 458 | 0.1996 |
+| current | 4 10k+ | 401 | 0.2204 |
+
+### Title mismatches: kind of difference
+
+```sql
+with m as ( select title, tmdb_title, regexp_replace(lower(title), '[^a-z0-9]', '', 'g') as a, regexp_replace(lower(tmdb_title), '[^a-z0-9]', '', 'g') as b from int_movie_comparison where title_mismatch_flag) select case when a = b then 'case or punctuation only' when contains(a, b) or contains(b, a) then 'one title contains the other' else 'different wording' end as kind, count(*) as movies from m group by all order by movies desc
+```
+
+| kind | movies |
+|---|---|
+| one title contains the other | 9 |
+| different wording | 7 |
+| case or punctuation only | 5 |
+
+### Title mismatches: examples (10 of them)
+
+```sql
+select title as imdb_title, tmdb_title from int_movie_comparison where title_mismatch_flag order by scope_rank limit 10
+```
+
+| imdb_title | tmdb_title |
+|---|---|
+| Star Wars: Episode V - The Empire Strikes Back | The Empire Strikes Back |
+| Star Wars: Episode VI - Return of the Jedi | Return of the Jedi |
+| Star Wars: Episode VII - The Force Awakens | Star Wars: The Force Awakens |
+| Harry Potter and the Sorcerer's Stone | Harry Potter and the Philosopher's Stone |
+| Guardians of the Galaxy: Vol. 2 | Guardians of the Galaxy Vol. 2 |
+| Star Wars: Episode VIII - The Last Jedi | Star Wars: The Last Jedi |
+| Star Wars: Episode IX - The Rise of Skywalker | Star Wars: The Rise of Skywalker |
+| Glass Onion | Glass Onion: A Knives Out Mystery |
+| The 40-Year-Old Virgin | The 40 Year-Old Virgin |
+| Die Hard with a Vengeance | Die Hard: With a Vengeance |
+
+### Year mismatches: TMDB year minus IMDb year
+
+```sql
+select tmdb_release_year - release_year as difference, count(*) as movies from int_movie_comparison where year_mismatch_flag group by all order by all
+```
+
+| difference | movies |
+|---|---|
+| 1 | 19 |
+| 2 | 1 |
+
+### TMDB rating rounding (FR-011): raw decimals and effect
+
+```sql
+select count(*) as analysed, count(*) filter (where tmdb_rating_raw <> round(tmdb_rating_raw, 1)) as raw_has_more_than_1_decimal, round(avg(abs(tmdb_rating_raw - tmdb_rating)), 4) as avg_rounding_shift, max(abs(tmdb_rating_raw - tmdb_rating)) as max_rounding_shift from int_movie_comparison c join stg_tmdb_movies t using (imdb_id) where c.is_analysed
+```
+
+| analysed | raw_has_more_than_1_decimal | avg_rounding_shift | max_rounding_shift |
+|---|---|---|---|
+| 1000 | 963 | 0.0244 | 0.050000000 |

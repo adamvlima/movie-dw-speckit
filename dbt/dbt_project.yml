@@ -41,11 +41,11 @@ vars:
     - {label: "500k-749k", min: 500000, max: 750000}
     - {label: "750k-999k", min: 750000, max: 1000000}
     - {label: "1M+", min: 1000000, max: null}
-  tmdb_votes_bands:
-    - {label: "<1k", min: null, max: 1000}
-    - {label: "1k-4.9k", min: 1000, max: 5000}
+  tmdb_votes_bands:                 # set after TMDB profiling (T051, user 2026-12-27)
+    - {label: "<5k", min: null, max: 5000}
     - {label: "5k-9.9k", min: 5000, max: 10000}
-    - {label: "10k+", min: 10000, max: null}
+    - {label: "10k-19.9k", min: 10000, max: 20000}
+    - {label: "20k+", min: 20000, max: null}
   runtime_bands:                    # NULL runtime goes to "Unknown" (R-10)
     - {label: "<90", min: null, max: 90}
     - {label: "90-119", min: 90, max: 120}

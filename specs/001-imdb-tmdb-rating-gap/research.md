@@ -157,6 +157,9 @@ alternatives that were considered. No NEEDS CLARIFICATION items remain.
   - IMDb rating: `<6.5`, `6.5–6.9`, `7.0–7.4`, `7.5–7.9`, `8.0+`
   - IMDb votes: `<350k`, `350k–499k`, `500k–749k`, `750k–999k`, `1M+`
   - Runtime unchanged; TMDB votes reviewed in T051. See [profiling.md](./profiling.md).
+- **Update after TMDB profiling (T051, user 2026-12-27)**: `<1k` always held one movie (median
+  TMDB votes 8,669). TMDB votes bands are now `<5k`, `5k–9.9k`, `10k–19.9k`, `20k+`
+  (141 / 458 / 319 / 82 movies at scope 1,000).
 
 ## R-11 Report generation
 

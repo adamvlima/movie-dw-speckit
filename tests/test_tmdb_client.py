@@ -143,3 +143,12 @@ def test_rate_limit_spaces_requests(fake_opener, scripted, no_sleep, monkeypatch
     limited.find("tt1")
     limited.find("tt2")
     assert no_sleep == [pytest.approx(0.04)]  # 1/20 s between starts, 0.01 s already passed
+
+
+def test_429s_and_retries_are_counted(client, fake_opener, scripted, no_sleep):
+    fake_opener.script(
+        scripted(429, headers={"Retry-After": "3"}), scripted(429), scripted(500), scripted(200, FIND_BODY)
+    )
+    assert client.find("tt0111161") == FIND_BODY
+    # Retry-After 3 s, then the doubled backoff 4 s (it doubles after every 429).
+    assert client.stats == {"rate_limited_429": 2, "rate_limit_wait_seconds": 7.0, "retried_errors": 1}

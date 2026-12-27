@@ -167,9 +167,14 @@ def fetch(
         manifest = snapshot.read_manifest(snapshot_dir)
         if result != "error":
             manifest.update(summary)
-        manifest.setdefault("runs", []).append(
-            {"started_at": started_at, "ended_at": _timestamp(now()), "result": result}
-        )
+        entry = {"started_at": started_at, "ended_at": _timestamp(now()), "result": result}
+        stats = getattr(client, "stats", None)
+        if isinstance(stats, dict):
+            entry.update(stats)
+            log(f"TMDB: {stats.get('rate_limited_429', 0)} HTTP 429 responses "
+                f"(waited {stats.get('rate_limit_wait_seconds', 0):.0f} s), "
+                f"{stats.get('retried_errors', 0)} retried errors")
+        manifest.setdefault("runs", []).append(entry)
         snapshot.write_manifest(snapshot_dir, manifest)
 
     if result == "failure_limit":
