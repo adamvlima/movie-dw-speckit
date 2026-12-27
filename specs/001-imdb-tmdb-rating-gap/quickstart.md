@@ -67,6 +67,13 @@ guard, committed right after this run, adds one test to step 3; it passes on thi
 | V6 | Pass | 0 excluded movies, so 0 rows without exactly one valid reason |
 | V7 | Pass | all 9 CSVs equal their tables row for row and value for value; every overall-summary value appears in the report |
 | V8 | Pass | `dbt build` on a scratch copy (192/192): `mart_movie_gap` (1,000 rows), `mart_excluded_movies` (0) and `mart_reconciliation` (1) identical to `data/current` |
-| V9 | Not run yet | needs a separate data root and about 10,000 TMDB requests; waiting for the user's go-ahead |
+| V9 | Pass | `MOVIE_DW_DATA_DIR=<scratch> rebuild --fresh --var scope_limit=5000`: exit 0 in 33 min 49 s (TMDB lookups 33 min 7 s, run one after another); scope 5,000 = analysed 5,000 + excluded 0, `reconciles = true`; 5,000 lookups, 0 failed (0% against the 5% limit), 0 HTTP 429 responses, 0 retried errors; dbt 31/31 at step 3 and 192/192 at step 6; V1–V7 and V11 also pass on this snapshot; `data/current/` untouched |
 | V10 | Pass | `uv run pytest`: 108 passed (simulated 5xx, 429 and 401; failure limit; safe swap; resume) |
 | V11 | Pass | title.basics 13,105,802 and title.ratings 1,748,309 file lines (minus header) = raw rows; all 1,000 found lookups have budget, revenue and credits |
+
+V9 notes (scope 5,000 vs 1,000): average absolute gap 0.2604 vs 0.216; average signed gap −0.016
+vs +0.103 (median +0.1 in both); correlation 0.915 vs 0.9358; IMDb higher / TMDB higher / equal
+50.3% / 36.7% / 13.0% vs 67.1% / 20.5% / 12.4%. 34 movies flagged low TMDB votes (0 at 1,000).
+The default bands were tuned for 1,000: at 5,000, `<350k` IMDb votes holds 4,335 movies and `<5k`
+TMDB votes 3,884, so a larger scope needs its own bands (a setting change, not code). The
+15-minute goal holds at the default scope only.
