@@ -7,15 +7,27 @@ column tested `unique` + `not_null`.
 ## Lineage
 
 ```text
-raw_imdb_title_basics  ─► stg_imdb_movies  ─┐
-raw_imdb_title_ratings ─► stg_imdb_ratings ─┴─► int_movie_scope ─┐
-raw_tmdb_lookups       ─► stg_tmdb_movies  ──────────────────────┼─► int_movie_comparison ─┬─► int_movie_genres
-raw_snapshot_manifest  ─► stg_snapshot     ──────────────────────┘                         │
-                                                                                           ▼
-     mart_movie_gap · mart_overall_summary · mart_genre_summary · mart_decade_summary ·
-     mart_dimension_summary · mart_largest_gaps · mart_excluded_movies ·
-     mart_reconciliation · mart_data_quality
+raw_imdb_title_basics  ──► stg_imdb_movies ──────────────────┐
+                               │ semi / anti join on imdb_id │
+                               ▼                             │
+raw_imdb_title_ratings ──┬─► stg_imdb_ratings ───────────────┴─► int_movie_scope ─┐
+                         └─► stg_imdb_ratings_without_title                       │
+raw_tmdb_lookups       ────► stg_tmdb_movies ─────────────────────────────────────┼─► int_movie_comparison ─┬─► int_movie_genres
+raw_snapshot_manifest  ────► stg_snapshot ────────────────────────────────────────┘                         │
+                                                                                                            ▼
+                                                                                              marts (reads below)
 ```
+
+`stg_imdb_ratings` keeps the ratings whose ID is in `stg_imdb_movies`; its companion
+`stg_imdb_ratings_without_title` keeps the rest (constitution III). The marts read:
+
+| Mart | Reads |
+|---|---|
+| `mart_movie_gap`, `mart_largest_gaps`, `mart_excluded_movies` | `int_movie_comparison` |
+| `mart_overall_summary`, `mart_decade_summary`, `mart_dimension_summary` | `int_movie_comparison`, `stg_snapshot` |
+| `mart_genre_summary` | `int_movie_genres`, `stg_snapshot` |
+| `mart_reconciliation` | `int_movie_comparison`, `int_movie_scope`, `stg_snapshot` |
+| `mart_data_quality` | `int_movie_comparison`, `stg_snapshot`, `stg_imdb_movies`, `stg_imdb_ratings`, `stg_imdb_ratings_without_title` |
 
 ## Raw (`raw_`): files as received, every column text, no filtering, no data tests
 

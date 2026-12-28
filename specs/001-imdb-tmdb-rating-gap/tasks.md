@@ -514,4 +514,8 @@ Task: "Delivery tests (T044, T046), then exporters (T045, T047)"
 
 ## Phase 12: Convergence
 
-- [ ] T061 Update the lineage diagram at the top of data-model.md: add `stg_imdb_ratings_without_title` (from `raw_imdb_title_ratings` and `stg_imdb_movies`), show that `stg_imdb_ratings` also reads `stg_imdb_movies`, and show that `mart_data_quality` reads `stg_imdb_movies`, `stg_imdb_ratings` and `stg_imdb_ratings_without_title` directly, alongside the existing lineage per plan: data model / Constitution Check I (partial)
+- [X] T061 Update the lineage diagram at the top of data-model.md: add `stg_imdb_ratings_without_title` (from `raw_imdb_title_ratings` and `stg_imdb_movies`), show that `stg_imdb_ratings` also reads `stg_imdb_movies`, and show that `mart_data_quality` reads `stg_imdb_movies`, `stg_imdb_ratings` and `stg_imdb_ratings_without_title` directly, alongside the existing lineage per plan: data model / Constitution Check I (partial)
+
+## Phase 13: Convergence
+
+- [ ] T062 In data-model.md's marts table, add `stg_snapshot` to the Reads column of `mart_overall_summary`, `mart_genre_summary`, `mart_decade_summary`, `mart_dimension_summary` and `mart_reconciliation`, so the table matches the "The marts read" table under Lineage and the models' `ref()` calls per plan: data model (partial)
