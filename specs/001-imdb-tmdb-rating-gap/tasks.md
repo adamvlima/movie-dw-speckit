@@ -510,4 +510,8 @@ Task: "Delivery tests (T044, T046), then exporters (T045, T047)"
 
 ## Phase 11: Convergence
 
-- [ ] T060 In plan.md's Constitution Check row "I. Layers and naming", replace "`mart_data_quality` also reads `stg_snapshot`" with the current reads: the summary marts and `mart_reconciliation` read `stg_snapshot`, and `mart_data_quality` also reads `stg_imdb_movies`, `stg_imdb_ratings` and `stg_imdb_ratings_without_title` for the `duplicate_imdb_rows` and `rating_without_title` checks per plan: Constitution Check I (partial)
+- [X] T060 In plan.md's Constitution Check row "I. Layers and naming", replace "`mart_data_quality` also reads `stg_snapshot`" with the current reads: the summary marts and `mart_reconciliation` read `stg_snapshot`, and `mart_data_quality` also reads `stg_imdb_movies`, `stg_imdb_ratings` and `stg_imdb_ratings_without_title` for the `duplicate_imdb_rows` and `rating_without_title` checks per plan: Constitution Check I (partial)
+
+## Phase 12: Convergence
+
+- [ ] T061 Update the lineage diagram at the top of data-model.md: add `stg_imdb_ratings_without_title` (from `raw_imdb_title_ratings` and `stg_imdb_movies`), show that `stg_imdb_ratings` also reads `stg_imdb_movies`, and show that `mart_data_quality` reads `stg_imdb_movies`, `stg_imdb_ratings` and `stg_imdb_ratings_without_title` directly, alongside the existing lineage per plan: data model / Constitution Check I (partial)
