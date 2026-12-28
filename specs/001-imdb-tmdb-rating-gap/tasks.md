@@ -507,3 +507,7 @@ Task: "Delivery tests (T044, T046), then exporters (T045, T047)"
 - [X] T057 In `pipeline/build_report.py`, replace the data-quality note "Counts are for in-scope movies only." and the "Movies" column heading so the report says `rating_without_title` and `duplicate_imdb_rows` count all IMDb titles (ratings and rows, not in-scope movies); extend `tests/test_build_report.py` to check the wording per FR-027 / contracts/marts.md mart_data_quality (contradicts)
 - [X] T058 Add `duplicate_imdb_rows` to the `affected_count` description of `mart_data_quality` in `dbt/models/marts/schema.yml` per contracts/marts.md mart_data_quality (partial)
 - [X] T059 Update the `mart_data_quality` row in data-model.md's mart table: sources `int_movie_comparison`, `stg_snapshot` and the IMDb staging models, and every check counts in-scope movies except `rating_without_title` and `duplicate_imdb_rows` per plan: data model (partial)
+
+## Phase 11: Convergence
+
+- [ ] T060 In plan.md's Constitution Check row "I. Layers and naming", replace "`mart_data_quality` also reads `stg_snapshot`" with the current reads: the summary marts and `mart_reconciliation` read `stg_snapshot`, and `mart_data_quality` also reads `stg_imdb_movies`, `stg_imdb_ratings` and `stg_imdb_ratings_without_title` for the `duplicate_imdb_rows` and `rating_without_title` checks per plan: Constitution Check I (partial)
