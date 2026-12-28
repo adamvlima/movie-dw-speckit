@@ -494,3 +494,10 @@ Task: "Delivery tests (T044, T046), then exporters (T045, T047)"
 - A failing dbt test is fixed in the model logic, or brought to the user. It is never loosened or
   skipped (constitution II).
 - If a TMDB rating below 1 trips the range test (plan R1), stop and ask the user.
+
+## Phase 9: Convergence
+
+- [ ] T053 Add a `mart_data_quality` check that counts duplicate IMDb IDs removed by the first-in-file-order rule in `stg_imdb_movies` and `stg_imdb_ratings` (contracts/marts.md, `accepted_values`, docs and tests follow) per FR-024 (partial)
+- [ ] T054 Ask the user whether `mart_movie_gap` should carry `release_date_invalid_flag` and `title_special_chars_flag` (a mart column change: contracts/marts.md, CSV, report and tests follow), or whether FR-015's "all flags" should name only the analyst-facing flags; then do what they decide per FR-015 (partial)
+- [ ] T055 Update the Constitution Check header and gate result in `plan.md` from v2.0.0 to v2.1.0, re-checking each principle row against the amended Principle III per Constitution: Development Workflow (partial)
+- [ ] T056 Document the TMDB client's per-run counts (`rate_limited_429`, `rate_limit_wait_seconds`, `retried_errors`, logged and stored in the manifest's `runs` entries) in contracts/cli.md step 4 and research R-06, or remove them if the user prefers per contracts/cli.md / research R-06 (unrequested)
