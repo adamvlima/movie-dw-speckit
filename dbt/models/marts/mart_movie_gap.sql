@@ -24,6 +24,8 @@ select
     title_mismatch_flag,
     year_mismatch_flag,
     missing_genre_flag,
+    coalesce(release_date_invalid_flag, false) as release_date_invalid_flag,
+    title_special_chars_flag,
     snapshot_date
 from {{ ref('int_movie_comparison') }}
 where is_analysed

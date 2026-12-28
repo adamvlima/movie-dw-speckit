@@ -20,7 +20,7 @@ MART_COLUMNS: dict[str, list[str]] = {
         "imdb_id", "tmdb_id", "title", "release_year", "decade", "genres", "runtime_minutes",
         "imdb_rating", "imdb_votes", "tmdb_rating", "tmdb_votes", "signed_gap", "absolute_gap",
         "higher_on", "low_tmdb_votes_flag", "title_mismatch_flag", "year_mismatch_flag",
-        "missing_genre_flag", "snapshot_date",
+        "missing_genre_flag", "release_date_invalid_flag", "title_special_chars_flag", "snapshot_date",
     ],
     "mart_overall_summary": [
         "snapshot_date", "movie_count", "avg_signed_gap", "median_signed_gap", "avg_absolute_gap",
@@ -55,9 +55,9 @@ SNAPSHOT = "DATE '2026-12-22'"
 TINY_ROWS: dict[str, str] = {
     "mart_movie_gap": f"""
         ('tt01', 278, 'The Movie', 1994, '1990s', 'Drama', 142, 9.3::decimal(3,1), 3000000,
-         8.7::decimal(3,1), 28000, 0.6::decimal(3,1), 0.6::decimal(3,1), 'IMDb', false, false, false, false, {SNAPSHOT}),
+         8.7::decimal(3,1), 28000, 0.6::decimal(3,1), 0.6::decimal(3,1), 'IMDb', false, false, false, false, false, false, {SNAPSHOT}),
         ('tt02', 11, 'Hello, "World"', 2010, '2010s', 'Unknown', NULL, 6.8::decimal(3,1), 5000,
-         7.3::decimal(3,1), 150, -0.5::decimal(3,1), 0.5::decimal(3,1), 'TMDB', false, true, false, true, {SNAPSHOT})""",
+         7.3::decimal(3,1), 150, -0.5::decimal(3,1), 0.5::decimal(3,1), 'TMDB', false, true, false, true, false, true, {SNAPSHOT})""",
     "mart_overall_summary": f"""
         ({SNAPSHOT}, 2, 0.05::double, 0.05::decimal(4,2), 0.55::double, 0.7778::double, -0.5::decimal(3,1),
          0.6::decimal(3,1), 1.0::double, 0.5::double, 0.5::double, 0.0::double, 1.0::double, 1.0::double, 0)""",

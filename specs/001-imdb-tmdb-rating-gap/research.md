@@ -73,6 +73,10 @@ alternatives that were considered. No NEEDS CLARIFICATION items remain.
   - **HTTP 404 on the details call**: status `not_found`.
   - **HTTP 401**: stop the whole run at once, because the token is invalid.
   - **Client limit**: about 20 requests per second, well under TMDB's published limit.
+  - **Counts per run** (added 2026-12-27 at the user's request): the client counts HTTP 429
+    responses (`rate_limited_429`), the seconds spent waiting on them (`rate_limit_wait_seconds`)
+    and retried errors (`retried_errors`). Each fetch run logs them and stores them in its entry
+    in `raw/manifest.json` → `runs`.
   - **Failure limit**: once every in-scope ID has been attempted, if
     `failed / scope_size > tmdb_failure_limit` (default 0.05), the run exits with an error. The
     `next/` folder is kept for resuming, and `current/` is not touched.

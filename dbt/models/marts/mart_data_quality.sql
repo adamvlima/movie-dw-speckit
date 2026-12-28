@@ -1,7 +1,8 @@
 -- One row per data-quality check (FR-023, FR-024), counting in-scope movies only (never all
 -- IMDb titles), except rating_without_title, which counts IMDb ratings whose ID is not in
--- title.basics (such titles cannot be in scope). Reads int_movie_comparison, stg_snapshot and,
--- for that one check, stg_imdb_ratings_without_title. Each row says how the problem was
+-- title.basics (such titles cannot be in scope), and duplicate_imdb_rows, which counts duplicate
+-- rows in the IMDb files. Reads int_movie_comparison, stg_snapshot and, for those two checks, the
+-- IMDb staging models. Each row says how the problem was
 -- handled: excluded, flagged, grouped as Unknown, IMDb value used, cleaned, dropped, or kept.
 
 with movies as (
@@ -87,6 +88,17 @@ checks as (
         'tabs, newlines, other control characters, zero-width characters or non-breaking spaces in '
             || 'the IMDb or TMDB title; replaced or removed in staging (ordinary spaces not counted)'
     from movies
+
+    union all
+    select 'duplicate_imdb_rows',
+        cast(
+            (select coalesce(sum(duplicate_rows_removed), 0) from {{ ref('stg_imdb_movies') }})
+            + (select coalesce(sum(duplicate_rows_removed), 0) from {{ ref('stg_imdb_ratings') }})
+            + (select coalesce(sum(duplicate_rows_removed), 0) from {{ ref('stg_imdb_ratings_without_title') }})
+            as bigint
+        ),
+        'IMDb rows whose ID already appeared earlier in the same file (all IMDb titles, not only '
+            || 'in-scope); first row in file order kept, the rest removed in staging'
 
     union all
     select 'rating_without_title',

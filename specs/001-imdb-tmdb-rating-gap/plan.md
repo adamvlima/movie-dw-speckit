@@ -68,8 +68,11 @@ TMDB step makes about 2 requests per in-scope movie (about 2,000 in total).
 
 ## Constitution Check
 
-Checked against constitution **v2.0.0** (amended 2026-12-22). v2.0.0 makes raw models a plain
-copy of the source with no data tests; testing starts at staging.
+Checked against constitution **v2.1.0** (amended 2026-12-27). v2.0.0 made raw models a plain
+copy of the source with no data tests; testing starts at staging. v2.1.0 lets a staging model
+leave out rows that can never be matched into a documented companion model, with a split test, a
+reported count and a configurable maximum share (Principle III). Re-checked 2026-12-28: only the
+Principle III "one row per source ID" row is affected, and it passes.
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
@@ -150,7 +153,7 @@ copy of the source with no data tests; testing starts at staging.
   and it can't be made NULL because it is the primary key that every mart relates to. Its validity
   is covered by the `date` type and the PK tests.
 
-**Gate result**: Passes against v2.0.0. C1 to C6, A1 and A2 are all settled, and R1 is a risk to
+**Gate result**: Passes against v2.1.0 (re-checked 2026-12-28; it passed against v2.0.0 before). C1 to C6, A1 and A2 are all settled, and R1 is a risk to
 watch, not a conflict. The /speckit-analyze findings of 2026-12-22 are resolved in tasks.md,
 data-model.md and the contracts.
 

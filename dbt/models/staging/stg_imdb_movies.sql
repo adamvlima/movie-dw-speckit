@@ -1,6 +1,7 @@
 -- One row per IMDb title (all types): cleaned and typed (constitution III).
 -- Duplicate rule: IMDb files are unique on tconst; if a duplicate appears, the first row in
--- file order is kept (rowid follows file order in the raw table).
+-- file order is kept (rowid follows file order in the raw table); duplicate_rows_removed records
+-- how many extra rows were dropped for the ID, counted in mart_data_quality (FR-024).
 
 with source as (
 
@@ -26,6 +27,7 @@ typed as (
 
     select
         *,
+        count(*) over (partition by imdb_id) - 1 as duplicate_rows_removed,
         try_cast(start_year_text as integer) as start_year_candidate,
         try_cast(runtime_text as integer) as runtime_candidate
     from source
@@ -46,6 +48,7 @@ select
     primary_title,
     original_title,
     title_special_chars_flag,
+    duplicate_rows_removed,
     case is_adult_text when '1' then true when '0' then false end as is_adult,
     case
         when start_year_candidate between 1870 and year(current_date) then start_year_candidate

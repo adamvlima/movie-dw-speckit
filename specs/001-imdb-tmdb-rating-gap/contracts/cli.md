@@ -28,7 +28,9 @@ unfinished `data/next/` and runs every step. Plain `rebuild` resumes an unfinish
    `max_ratings_without_title_share` of IMDb ratings have no title, the build fails (exit 4)
    before any TMDB request.
 4. **Fetch TMDB**: for each scope ID with no `found` or `not_found` record, look it up and append
-   to `data/next/raw/tmdb/lookups.jsonl`. Then update the manifest counts.
+   to `data/next/raw/tmdb/lookups.jsonl`. Then update the manifest counts. Each run adds an entry
+   to the manifest's `runs` list with `started_at`, `ended_at`, `result`, and the client's counts:
+   `rate_limited_429`, `rate_limit_wait_seconds` and `retried_errors` (also printed in the log).
 5. **Failure limit**: if `failed / scope_size > tmdb_failure_limit`, exit with code 3.
 6. **Build all**: `dbt build`, which runs every model and test.
 7. **Export CSV**: `python -m pipeline export-csv`, which writes `data/next/output/csv/*.csv`.

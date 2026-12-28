@@ -15,7 +15,11 @@ with source as (
 
 deduplicated as (
 
-    select imdb_id, imdb_rating, imdb_votes
+    select
+        imdb_id,
+        imdb_rating,
+        imdb_votes,
+        count(*) over (partition by imdb_id) - 1 as duplicate_rows_removed
     from source
     qualify row_number() over (partition by imdb_id order by file_row) = 1
 

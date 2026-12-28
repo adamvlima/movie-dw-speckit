@@ -60,7 +60,10 @@ characters; ordinary spaces never set them. The title columns are tested with
 `mart_data_quality` counts it as `title_special_characters`.
 
 Duplicate rule: the IMDb files are unique on `tconst`. If a duplicate appears, the first row in
-file order is kept, and the rule is written in the model's description.
+file order is kept, and the rule is written in the model's description. Each IMDb staging model
+(`stg_imdb_movies`, `stg_imdb_ratings`, `stg_imdb_ratings_without_title`) has
+`duplicate_rows_removed` (not_null, ≥ 0): the number of extra rows dropped for the ID.
+`mart_data_quality` sums them as `duplicate_imdb_rows` (FR-024).
 
 ### `stg_imdb_ratings`: one row per rated IMDb title
 

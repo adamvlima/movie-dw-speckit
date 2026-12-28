@@ -24,3 +24,44 @@ unit_tests:
         - {gap_rank_key: "imdb_higher|1", direction: imdb_higher, rank: 1, imdb_id: tt01, signed_gap: 1.5}
         - {gap_rank_key: "imdb_higher|2", direction: imdb_higher, rank: 2, imdb_id: tt03, signed_gap: 1.5}
         - {gap_rank_key: "tmdb_higher|1", direction: tmdb_higher, rank: 1, imdb_id: tt02, signed_gap: -1.0}
+
+  # ------------------------------------------------------------- mart_data_quality (T053)
+
+  - name: data_quality_counts_duplicate_imdb_rows
+    description: >
+      duplicate_imdb_rows sums the duplicate rows removed in all three IMDb staging models
+      (FR-024); rating_without_title counts the companion model's rows; every other check counts
+      in-scope movies from int_movie_comparison (here one clean analysed movie, so 0).
+    model: mart_data_quality
+    given:
+      - input: ref('int_movie_comparison')
+        rows:
+          - {imdb_id: tt1, is_analysed: true}
+      - input: ref('stg_imdb_movies')
+        rows:
+          - {imdb_id: tt1, duplicate_rows_removed: 2}
+          - {imdb_id: tt2, duplicate_rows_removed: 0}
+      - input: ref('stg_imdb_ratings')
+        rows:
+          - {imdb_id: tt1, duplicate_rows_removed: 1}
+      - input: ref('stg_imdb_ratings_without_title')
+        rows:
+          - {imdb_id: tt9, duplicate_rows_removed: 0}
+      - input: ref('stg_snapshot')
+        rows:
+          - {snapshot_date: 2026-12-28}
+    expect:
+      rows:
+        - {check_name: missing_genre, affected_count: 0}
+        - {check_name: shared_tmdb_id, affected_count: 0}
+        - {check_name: missing_year, affected_count: 0}
+        - {check_name: invalid_imdb_year, affected_count: 0}
+        - {check_name: title_mismatch, affected_count: 0}
+        - {check_name: year_mismatch, affected_count: 0}
+        - {check_name: low_tmdb_votes, affected_count: 0}
+        - {check_name: multiple_tmdb_results, affected_count: 0}
+        - {check_name: tmdb_lookup_failed, affected_count: 0}
+        - {check_name: invalid_tmdb_release_date, affected_count: 0}
+        - {check_name: title_special_characters, affected_count: 0}
+        - {check_name: duplicate_imdb_rows, affected_count: 3}
+        - {check_name: rating_without_title, affected_count: 1}

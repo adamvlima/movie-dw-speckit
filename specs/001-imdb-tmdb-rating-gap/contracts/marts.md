@@ -26,6 +26,8 @@ a positive gap means IMDb rates the movie higher.
 | `low_tmdb_votes_flag` | boolean | no | |
 | `title_mismatch_flag`, `year_mismatch_flag` | boolean | no | IMDb value used |
 | `missing_genre_flag` | boolean | no | |
+| `release_date_invalid_flag` | boolean | no | TMDB date invalid or in the future, so no year mismatch was checked |
+| `title_special_chars_flag` | boolean | no | a title had special characters that staging replaced or removed |
 | `snapshot_date` | date | no | |
 
 ## `mart_overall_summary`: one row (FR-016)
@@ -69,7 +71,8 @@ per exclusion reason: `excluded_no_imdb_rating`, `excluded_missing_release_year`
 
 `check_name` (PK), `affected_count`, `handling`, `snapshot_date`. Every check counts in-scope
 movies only (not all IMDb titles), except `rating_without_title`, which counts IMDb ratings whose
-ID is not in `title.basics` (dropped in staging; such titles cannot be in scope). `missing_year` includes years made NULL as invalid;
+ID is not in `title.basics` (dropped in staging; such titles cannot be in scope), and
+`duplicate_imdb_rows`, which counts duplicate rows in the IMDb files (all titles). `missing_year` includes years made NULL as invalid;
 `invalid_imdb_year` is the subset of those. The checks are:
 
 - `missing_genre`
@@ -83,4 +86,5 @@ ID is not in `title.basics` (dropped in staging; such titles cannot be in scope)
 - `tmdb_lookup_failed`
 - `invalid_tmdb_release_date`
 - `title_special_characters` (in-scope movies whose IMDb or TMDB title had tabs, newlines, other control characters, zero-width characters or non-breaking spaces, which staging replaced or removed; ordinary spaces are not counted)
+- `duplicate_imdb_rows` (rows in title.basics or title.ratings whose ID already appeared earlier in the same file; first row in file order kept, the rest removed in staging; all IMDb titles, not only in-scope; FR-024)
 - `rating_without_title` (IMDb ratings with no title; all IMDb titles, not only in-scope)

@@ -87,6 +87,12 @@ models:
       - name: missing_genre_flag
         description: True when IMDb has no genre (shown as 'Unknown').
         data_tests: [not_null]
+      - name: release_date_invalid_flag
+        description: True when the TMDB release date was invalid or in the future and was set to NULL, so no year mismatch could be checked (FR-015).
+        data_tests: [not_null]
+      - name: title_special_chars_flag
+        description: True when the IMDb or TMDB title had tabs, newlines, other control characters, zero-width characters or non-breaking spaces that staging replaced or removed (FR-015).
+        data_tests: [not_null]
       - name: snapshot_date
         description: Date the ratings were captured (FR-005).
         data_tests:
@@ -247,8 +253,9 @@ models:
     description: >
       One row per data-quality check (FR-023, FR-024), counting in-scope movies only, with how
       each problem was handled. The exception is rating_without_title, which counts IMDb ratings
-      whose ID is not in title.basics (they cannot be in scope). Reads int_movie_comparison,
-      stg_snapshot and stg_imdb_ratings_without_title.
+      whose ID is not in title.basics (they cannot be in scope), and duplicate_imdb_rows, which
+      counts duplicate rows in the IMDb files. Reads int_movie_comparison, stg_snapshot and the
+      IMDb staging models.
     columns:
       - name: check_name
         description: Name of the check. Primary key.
@@ -269,6 +276,7 @@ models:
                   - tmdb_lookup_failed
                   - invalid_tmdb_release_date
                   - title_special_characters
+                  - duplicate_imdb_rows
                   - rating_without_title
       - name: affected_count
         description: Number of in-scope movies the check applies to (for rating_without_title, number of IMDb ratings with no title).
