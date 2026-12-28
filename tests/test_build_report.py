@@ -126,3 +126,14 @@ def test_group_tables_put_absolute_before_signed_with_direction_in_words(html):
     genres = re.search(r'<section id="genres">(.*?)</section>', html, re.S).group(1)
     assert "<td>TMDB higher by 0.5</td>" in genres      # Unknown: −0.5
     assert "<td>IMDb higher by +0.14</td>" in genres    # Drama: 0.14
+
+
+def test_quality_note_names_the_checks_that_count_all_imdb_titles(html):
+    quality = re.search(r'<section id="quality">(.*?)</section>', html, re.S).group(1)
+    assert "Counts are for in-scope movies only." not in quality
+    assert ">Movies</th>" not in quality
+    assert ">Affected count</th>" in quality
+    note = re.search(r'<p class="note">(.*?)</p>', quality, re.S).group(1)
+    assert "in-scope movies" in note
+    assert "rating_without_title" in note and "duplicate_imdb_rows" in note
+    assert "all IMDb titles" in note

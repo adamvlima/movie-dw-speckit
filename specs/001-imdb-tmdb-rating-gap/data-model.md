@@ -192,7 +192,7 @@ constitution II). Columns are listed in
 | `mart_largest_gaps` | `gap_rank_key` = `direction \|\| '\|' \|\| rank` | `int_movie_comparison` | FR-019 (top 20 per direction, a var) |
 | `mart_excluded_movies` | `imdb_id` | `int_movie_comparison` (excluded only) | FR-021. `release_year` may be NULL: this mart lists excluded movies and doesn't depend on the year (plan A1). `tmdb_id` (nullable) `relationships` → `int_movie_comparison.tmdb_id`. |
 | `mart_reconciliation` | `snapshot_date` (one row) | `int_movie_scope`, `int_movie_comparison` | FR-022 |
-| `mart_data_quality` | `check_name` | `int_movie_comparison`, `stg_snapshot` | FR-023, FR-024. Every check counts in-scope movies only. |
+| `mart_data_quality` | `check_name` | `int_movie_comparison`, `stg_snapshot`, `stg_imdb_movies`, `stg_imdb_ratings`, `stg_imdb_ratings_without_title` | FR-023, FR-024. Every check counts in-scope movies except `rating_without_title` (IMDb ratings with no title) and `duplicate_imdb_rows` (duplicate IMDb rows removed), which count across all IMDb titles. |
 
 Summary groups have `is_small_group = movie_count < var('small_group_below')` (default 30).
 

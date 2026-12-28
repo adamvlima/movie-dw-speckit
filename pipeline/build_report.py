@@ -426,8 +426,9 @@ def build(
 
     parts.append(
         '<section id="quality"><h2>7. Data quality</h2>'
-        '<p class="note">Counts are for in-scope movies only.</p>'
-        + _table(quality, [("check_name", "Check"), ("affected_count", "Movies"), ("handling", "Handling")],
+        '<p class="note">Counts are in-scope movies, except rating_without_title (IMDb ratings with no title) '
+        'and duplicate_imdb_rows (duplicate IMDb rows removed), which count across all IMDb titles.</p>'
+        + _table(quality, [("check_name", "Check"), ("affected_count", "Affected count"), ("handling", "Handling")],
                  numeric=["affected_count"])
         + "</section>"
     )

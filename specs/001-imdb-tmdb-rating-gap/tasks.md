@@ -504,6 +504,6 @@ Task: "Delivery tests (T044, T046), then exporters (T045, T047)"
 
 ## Phase 10: Convergence
 
-- [ ] T057 In `pipeline/build_report.py`, replace the data-quality note "Counts are for in-scope movies only." and the "Movies" column heading so the report says `rating_without_title` and `duplicate_imdb_rows` count all IMDb titles (ratings and rows, not in-scope movies); extend `tests/test_build_report.py` to check the wording per FR-027 / contracts/marts.md mart_data_quality (contradicts)
-- [ ] T058 Add `duplicate_imdb_rows` to the `affected_count` description of `mart_data_quality` in `dbt/models/marts/schema.yml` per contracts/marts.md mart_data_quality (partial)
-- [ ] T059 Update the `mart_data_quality` row in data-model.md's mart table: sources `int_movie_comparison`, `stg_snapshot` and the IMDb staging models, and every check counts in-scope movies except `rating_without_title` and `duplicate_imdb_rows` per plan: data model (partial)
+- [X] T057 In `pipeline/build_report.py`, replace the data-quality note "Counts are for in-scope movies only." and the "Movies" column heading so the report says `rating_without_title` and `duplicate_imdb_rows` count all IMDb titles (ratings and rows, not in-scope movies); extend `tests/test_build_report.py` to check the wording per FR-027 / contracts/marts.md mart_data_quality (contradicts)
+- [X] T058 Add `duplicate_imdb_rows` to the `affected_count` description of `mart_data_quality` in `dbt/models/marts/schema.yml` per contracts/marts.md mart_data_quality (partial)
+- [X] T059 Update the `mart_data_quality` row in data-model.md's mart table: sources `int_movie_comparison`, `stg_snapshot` and the IMDb staging models, and every check counts in-scope movies except `rating_without_title` and `duplicate_imdb_rows` per plan: data model (partial)

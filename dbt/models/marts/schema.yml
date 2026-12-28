@@ -279,7 +279,7 @@ models:
                   - duplicate_imdb_rows
                   - rating_without_title
       - name: affected_count
-        description: Number of in-scope movies the check applies to (for rating_without_title, number of IMDb ratings with no title).
+        description: Number of in-scope movies the check applies to, except two checks that count across all IMDb titles, rating_without_title (number of IMDb ratings with no title) and duplicate_imdb_rows (number of duplicate IMDb rows removed).
         data_tests: [not_null, non_negative]
       - name: handling
         description: What the pipeline did - excluded, flagged, grouped as Unknown, IMDb value used, dropped, or kept.
