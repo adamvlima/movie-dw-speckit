@@ -197,13 +197,13 @@ constitution II). Columns are listed in
 | Mart | Grain / PK | Reads | Covers |
 |---|---|---|---|
 | `mart_movie_gap` | `imdb_id` | `int_movie_comparison` (analysed only) | FR-015. Ratings, `release_year` and `decade` not_null. `tmdb_id` `relationships` → `int_movie_comparison.tmdb_id`. |
-| `mart_overall_summary` | `snapshot_date` (one row) | `int_movie_comparison` | FR-016 |
-| `mart_genre_summary` | `genre` | `int_movie_genres` | FR-017, FR-020, FR-014 |
-| `mart_decade_summary` | `decade` | `int_movie_comparison` | FR-018, FR-020, FR-014 |
-| `mart_dimension_summary` | `dimension_group_key` = `dimension \|\| '\|' \|\| band` | `int_movie_comparison` | FR-019, FR-020 |
+| `mart_overall_summary` | `snapshot_date` (one row) | `int_movie_comparison`, `stg_snapshot` | FR-016 |
+| `mart_genre_summary` | `genre` | `int_movie_genres`, `stg_snapshot` | FR-017, FR-020, FR-014 |
+| `mart_decade_summary` | `decade` | `int_movie_comparison`, `stg_snapshot` | FR-018, FR-020, FR-014 |
+| `mart_dimension_summary` | `dimension_group_key` = `dimension \|\| '\|' \|\| band` | `int_movie_comparison`, `stg_snapshot` | FR-019, FR-020 |
 | `mart_largest_gaps` | `gap_rank_key` = `direction \|\| '\|' \|\| rank` | `int_movie_comparison` | FR-019 (top 20 per direction, a var) |
 | `mart_excluded_movies` | `imdb_id` | `int_movie_comparison` (excluded only) | FR-021. `release_year` may be NULL: this mart lists excluded movies and doesn't depend on the year (plan A1). `tmdb_id` (nullable) `relationships` → `int_movie_comparison.tmdb_id`. |
-| `mart_reconciliation` | `snapshot_date` (one row) | `int_movie_scope`, `int_movie_comparison` | FR-022 |
+| `mart_reconciliation` | `snapshot_date` (one row) | `int_movie_scope`, `int_movie_comparison`, `stg_snapshot` | FR-022 |
 | `mart_data_quality` | `check_name` | `int_movie_comparison`, `stg_snapshot`, `stg_imdb_movies`, `stg_imdb_ratings`, `stg_imdb_ratings_without_title` | FR-023, FR-024. Every check counts in-scope movies except `rating_without_title` (IMDb ratings with no title) and `duplicate_imdb_rows` (duplicate IMDb rows removed), which count across all IMDb titles. |
 
 Summary groups have `is_small_group = movie_count < var('small_group_below')` (default 30).

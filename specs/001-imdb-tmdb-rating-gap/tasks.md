@@ -518,4 +518,4 @@ Task: "Delivery tests (T044, T046), then exporters (T045, T047)"
 
 ## Phase 13: Convergence
 
-- [ ] T062 In data-model.md's marts table, add `stg_snapshot` to the Reads column of `mart_overall_summary`, `mart_genre_summary`, `mart_decade_summary`, `mart_dimension_summary` and `mart_reconciliation`, so the table matches the "The marts read" table under Lineage and the models' `ref()` calls per plan: data model (partial)
+- [X] T062 In data-model.md's marts table, add `stg_snapshot` to the Reads column of `mart_overall_summary`, `mart_genre_summary`, `mart_decade_summary`, `mart_dimension_summary` and `mart_reconciliation`, so the table matches the "The marts read" table under Lineage and the models' `ref()` calls per plan: data model (partial)
