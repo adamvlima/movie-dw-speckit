@@ -1,21 +1,26 @@
 <!--
 Sync Impact Report
-- Version change: 2.0.0 → 2.1.0 (MINOR: Principle III's one-row-per-source-ID rule is expanded
-  with a narrow, tested exception; every model that met the 2.0.0 rule still meets it, so the
-  change is backward compatible)
+- Version change: 2.1.0 → 2.2.0 (MINOR: Principle III's text-cleaning rule is materially
+  expanded; it now names the characters that count and adds a flag, a reported count and a test
+  for titles. The code already met it on 2026-12-27, so nothing has to change to comply)
 - Modified principles:
-  - III. Explicit Handling of Messy Data (Staging):
-    - "exactly one row per source ID" now holds across a staging model and, where it documents
-      one, a companion model for rows it leaves out
-    - a companion model is allowed only for rows that can never be matched, and MUST come with a
-      split test (raw distinct IDs = kept + left out, no overlap), a reported count in a mart and
-      a configurable maximum share that stops the build
+  - III. Explicit Handling of Messy Data (Staging): the one-line rule "`\N` and empty strings
+    MUST become NULL; string fields MUST be trimmed on both sides" becomes an ordered cleaning
+    rule: remove zero-width characters (U+200B to U+200D, U+FEFF); replace control characters
+    (U+0000 to U+001F, including tab, newline and carriage return, and U+007F) and the
+    non-breaking space (U+00A0) with a single space, a run becoming one space; trim both sides;
+    `\N` and empty results become NULL. Title fields that needed the special-character cleaning
+    (not ordinary leading or trailing spaces) MUST be flagged in staging, counted in the
+    data-quality mart, and tested to contain none of those characters after cleaning
 - Added sections: none
 - Removed sections: none
-- Reason: approved by the user on 2026-12-27. Real IMDb downloads on 2026-12-22 and 2026-12-27
-  had 9 and 52 ratings whose ID is not in title.basics, which failed the staging relationships
-  test (feature 001-imdb-tmdb-rating-gap, stg_imdb_ratings / stg_imdb_ratings_without_title)
-- Earlier amendments: 1.1.0 → 2.0.0 (2026-12-22) raw models carry no data tests; 1.0.0 → 1.1.0
+- Reason: approved by the user on 2026-12-28. Trimming alone leaves tabs, newlines, zero-width
+  and non-breaking spaces inside names. Implemented on 2026-12-27 in feature
+  001-imdb-tmdb-rating-gap (clean_text macro, title_special_chars_flag, the
+  title_special_characters check in mart_data_quality, the no_control_characters test), but the
+  constitution did not say it
+- Earlier amendments: 2.0.0 → 2.1.0 (2026-12-27) companion staging model for rows that can never
+  be matched; 1.1.0 → 2.0.0 (2026-12-22) raw models carry no data tests; 1.0.0 → 1.1.0
   (2026-12-21) null staging titles allowed for looked-up records that were not found
 - Follow-up TODOs: none
 -->
@@ -60,7 +65,17 @@ Rationale: tests are the only evidence that the warehouse is correct; loosening 
 
 Staging:
 
-- `\N` and empty strings MUST become NULL; string fields MUST be trimmed on both sides.
+- Every string field MUST be cleaned in this order:
+  1. zero-width characters (U+200B to U+200D, U+FEFF) are removed;
+  2. control characters (U+0000 to U+001F, including tab, newline and carriage return, and
+     U+007F) and the non-breaking space (U+00A0) are each replaced by a space, a run of them
+     becoming a single space;
+  3. the result is trimmed on both sides;
+  4. `\N` and empty results become NULL.
+- Title fields MUST carry a flag marking the rows whose title needed steps 1 or 2 (ordinary
+  leading or trailing spaces do not count). The number of flagged rows MUST be reported in the
+  data-quality mart, and a test MUST prove that no cleaned title field still contains any of
+  the characters in steps 1 and 2.
 - Each source ID (IMDb ID or TMDB ID) MUST have exactly one row in its staging model or, where
   the model documents one, in that model's companion model for rows it leaves out (for example
   `stg_imdb_ratings` and `stg_imdb_ratings_without_title`). Duplicates are removed by a rule
@@ -83,6 +98,7 @@ Intermediate:
   silently.
 
 Rationale: every cleaning decision is visible and auditable, so analyses can account for it.
+Trimming alone would leave tabs, newlines and invisible characters inside names.
 
 ### IV. Local, Reproducible Builds
 
@@ -141,4 +157,4 @@ The agent also MUST:
 - Compliance is checked at the plan stage (Constitution Check) and again during review of each
   change; `/speckit-analyze` flags conflicts with the constitution as critical.
 
-**Version**: 2.1.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-27
+**Version**: 2.2.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-28
