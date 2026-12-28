@@ -68,11 +68,13 @@ TMDB step makes about 2 requests per in-scope movie (about 2,000 in total).
 
 ## Constitution Check
 
-Checked against constitution **v2.1.0** (amended 2026-12-27). v2.0.0 made raw models a plain
+Checked against constitution **v2.2.0** (amended 2026-12-28). v2.0.0 made raw models a plain
 copy of the source with no data tests; testing starts at staging. v2.1.0 lets a staging model
 leave out rows that can never be matched into a documented companion model, with a split test, a
-reported count and a configurable maximum share (Principle III). Re-checked 2026-12-28: only the
-Principle III "one row per source ID" row is affected, and it passes.
+reported count and a configurable maximum share (Principle III). v2.2.0 spells out the
+text-cleaning rule (which characters are removed or replaced, in what order) and requires a flag,
+a data-quality count and a test for titles (Principle III). Re-checked 2026-12-28: only the two
+Principle III staging rows are affected, and both pass.
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
@@ -86,7 +88,7 @@ Principle III "one row per source ID" row is affected, and it passes.
 | II. Titles not null in staging | IMDb `primary_title` and `original_title` are not null. In `stg_tmdb_movies` the TMDB title is NULL for lookups with no match, but `imdb_id` is never NULL. Allowed by Principle II (amended in v1.1.0, C2). | Pass |
 | II. Dates/ratings not null in marts | The release year may be NULL in staging only. Intermediate excludes movies with no valid year (reason `missing_release_year`), so ratings and year are not null in every mart that depends on them, `mart_largest_gaps` included. `mart_excluded_movies.release_year` may be NULL, because that mart doesn't depend on the year (A1). See C3. | Pass |
 | II. Never weaken tests | Recorded as a rule for implementation. A failing test is fixed in the logic or brought to the user. | Pass |
-| III. Messy data in staging | `\N`/empty → NULL and trimming are done in each staging model. Years outside 1870–current year become NULL and are flagged. TMDB rating 0 with 0 votes → NULL. | Pass |
+| III. Messy data in staging | Every string field goes through the `clean_text` macro in the v2.2.0 order: zero-width characters removed, control characters and the non-breaking space replaced by one space, both sides trimmed, `\N`/empty → NULL. Titles carry `title_special_chars_flag` / `tmdb_title_special_chars_flag`, counted as `title_special_characters` in `mart_data_quality`, and `primary_title`, `original_title` and `tmdb_title` have the `no_control_characters` test. Years outside 1870–current year become NULL and are flagged. TMDB rating 0 with 0 votes → NULL. | Pass |
 | III. One row per source ID | Staging removes duplicates with documented rules (C1). Raw keeps every row. IMDb ratings with no title go to the companion model `stg_imdb_ratings_without_title` (constitution v2.1.0), with the split test, the `rating_without_title` count in `mart_data_quality` and the `max_ratings_without_title_share` guard. | Pass after C1; v2.1.0 companion model (2026-12-27) |
 | III. Match on IMDb ID; IMDb wins; flag disagreements | `int_movie_comparison` joins on `imdb_id` only. IMDb title and year win, with `title_mismatch_flag` and `year_mismatch_flag`. | Pass |
 | III. Unmatched rows reported | `mart_excluded_movies` and `mart_reconciliation`. | Pass |
@@ -153,7 +155,7 @@ Principle III "one row per source ID" row is affected, and it passes.
   and it can't be made NULL because it is the primary key that every mart relates to. Its validity
   is covered by the `date` type and the PK tests.
 
-**Gate result**: Passes against v2.1.0 (re-checked 2026-12-28; it passed against v2.0.0 before). C1 to C6, A1 and A2 are all settled, and R1 is a risk to
+**Gate result**: Passes against v2.2.0 (re-checked 2026-12-28; it passed against v2.1.0 and v2.0.0 before). C1 to C6, A1 and A2 are all settled, and R1 is a risk to
 watch, not a conflict. The /speckit-analyze findings of 2026-12-22 are resolved in tasks.md,
 data-model.md and the contracts.
 
