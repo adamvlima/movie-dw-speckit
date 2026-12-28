@@ -3,7 +3,8 @@
 Follows research R-03 (two calls per movie), R-04 (token from ``TMDB_API_TOKEN``, sent as a
 bearer header and never in the URL) and R-05:
 
-- HTTP 429: wait ``Retry-After`` seconds (else 2 s, doubling to 60 s) and retry with no limit.
+- HTTP 429: wait ``Retry-After`` seconds (else 2 s, doubling to 60 s; only these fallback
+  waits advance the doubling) and retry with no limit.
   429s are not failures and don't use up the retries below.
 - HTTP 5xx, timeouts and connection errors: retry 3 times with exponential backoff and jitter,
   then raise ``LookupFailed``.
@@ -112,11 +113,13 @@ class TmdbClient:
                 status = error.code
                 if status == 429:
                     wait = self._retry_after(error)
-                    wait = wait if wait is not None else rate_limit_wait
+                    if wait is None:
+                        # No usable Retry-After: use our own backoff, and double it for next time.
+                        wait = rate_limit_wait
+                        rate_limit_wait = min(rate_limit_wait * 2, RATE_LIMIT_MAX_SECONDS)
                     self.stats["rate_limited_429"] += 1
                     self.stats["rate_limit_wait_seconds"] += wait
                     time.sleep(wait)
-                    rate_limit_wait = min(rate_limit_wait * 2, RATE_LIMIT_MAX_SECONDS)
                     continue
                 if status == 404:
                     return None

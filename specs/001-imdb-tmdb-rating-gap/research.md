@@ -66,7 +66,7 @@ alternatives that were considered. No NEEDS CLARIFICATION items remain.
 ## R-05 Rate limits, retries and the failure limit
 
 - **Decision**:
-  - **HTTP 429**: wait for `Retry-After` (or 2 s, doubling up to 60 s), then retry with no limit
+  - **HTTP 429**: wait for `Retry-After` (or 2 s, doubling up to 60 s; a `Retry-After` wait does not advance the doubling), then retry with no limit
     on the count. These are *not* counted as failures, as you asked.
   - **HTTP 5xx, timeouts and connection errors**: retry up to 3 times with exponential backoff and
     jitter. If it still fails, record status `failed`.

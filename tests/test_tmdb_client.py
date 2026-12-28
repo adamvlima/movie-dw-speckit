@@ -71,6 +71,16 @@ def test_429_without_retry_after_backs_off_doubling_to_60(client, fake_opener, s
     assert no_sleep == [2.0, 4.0, 8.0, 16.0, 32.0, 60.0, 60.0]
 
 
+def test_retry_after_does_not_advance_our_own_backoff(client, fake_opener, scripted, no_sleep):
+    # Our backoff doubles only when we used it: a Retry-After wait leaves it where it was.
+    fake_opener.script(
+        scripted(429, headers={"Retry-After": "3"}), scripted(429),
+        scripted(429, headers={"Retry-After": "1"}), scripted(429), scripted(200, FIND_BODY),
+    )
+    assert client.find("tt0111161") == FIND_BODY
+    assert no_sleep == [3.0, 2.0, 1.0, 4.0]
+
+
 def test_429_retries_without_limit_and_is_not_a_failure(client, fake_opener, scripted, no_sleep):
     # Many 429s, then 3 server errors: the 429s must not use up the 3 failure retries.
     fake_opener.script(
@@ -150,5 +160,5 @@ def test_429s_and_retries_are_counted(client, fake_opener, scripted, no_sleep):
         scripted(429, headers={"Retry-After": "3"}), scripted(429), scripted(500), scripted(200, FIND_BODY)
     )
     assert client.find("tt0111161") == FIND_BODY
-    # Retry-After 3 s, then the doubled backoff 4 s (it doubles after every 429).
-    assert client.stats == {"rate_limited_429": 2, "rate_limit_wait_seconds": 7.0, "retried_errors": 1}
+    # Retry-After 3 s, then our own backoff's first step, 2 s.
+    assert client.stats == {"rate_limited_429": 2, "rate_limit_wait_seconds": 5.0, "retried_errors": 1}
