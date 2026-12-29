@@ -68,19 +68,20 @@ TMDB step makes about 2 requests per in-scope movie (about 2,000 in total).
 
 ## Constitution Check
 
-Checked against constitution **v2.2.0** (amended 2026-12-28). v2.0.0 made raw models a plain
+Checked against constitution **v2.3.0** (amended 2026-12-29). v2.0.0 made raw models a plain
 copy of the source with no data tests; testing starts at staging. v2.1.0 lets a staging model
 leave out rows that can never be matched into a documented companion model, with a split test, a
 reported count and a configurable maximum share (Principle III). v2.2.0 spells out the
 text-cleaning rule (which characters are removed or replaced, in what order) and requires a flag,
-a data-quality count and a test for titles (Principle III). Re-checked 2026-12-28: only the two
-Principle III staging rows are affected, and both pass.
+a data-quality count and a test for titles (Principle III). v2.3.0 lets a staging model and its
+companion read one other staging model, only to split rows (Principle I). Re-checked 2026-12-29:
+the Principle I layers row and the two Principle III staging rows are affected, and all pass.
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
 | Principle / rule | How the plan meets it | Status |
 |---|---|---|
-| I. Layers and naming | dbt models use `raw_`, `stg_`, `int_` and `mart_` prefixes. Staging reads only raw models; intermediate reads staging (and other intermediate models); marts read intermediate and may read staging: the summary marts, `mart_reconciliation` and `mart_data_quality` read `stg_snapshot`, and `mart_data_quality` also reads `stg_imdb_movies`, `stg_imdb_ratings` and `stg_imdb_ratings_without_title` for the `duplicate_imdb_rows` and `rating_without_title` checks. Every model and column has a description in `schema.yml`. | Pass |
+| I. Layers and naming | dbt models use `raw_`, `stg_`, `int_` and `mart_` prefixes. Staging reads only raw models, except the v2.3.0 split: `stg_imdb_ratings` and `stg_imdb_ratings_without_title` semi / anti join `stg_imdb_movies` on `imdb_id` and take no columns from it (no cycle). `stg_imdb_movies` and `stg_tmdb_movies` also read `raw_snapshot_manifest` for the snapshot date. Intermediate reads staging (and other intermediate models); marts read intermediate and may read staging: the summary marts, `mart_reconciliation` and `mart_data_quality` read `stg_snapshot`, and `mart_data_quality` also reads `stg_imdb_movies`, `stg_imdb_ratings` and `stg_imdb_ratings_without_title` for the `duplicate_imdb_rows` and `rating_without_title` checks. Every model and column has a description in `schema.yml`. | Pass |
 | II. Raw models carry no data tests | Raw models only read the files and get descriptions; no keys, ranges or accepted values are tested there (v2.0.0). | Pass |
 | II. Primary keys tested | Every staging, intermediate and mart model has a single-column key tested `unique` + `not_null`. Multi-column grains get a concatenated key column (e.g. `movie_genre_key`), so no extra dbt package is needed. | Pass |
 | II. Relationships tested | Every staging → staging, intermediate → staging, mart → intermediate and mart → staging foreign key (`imdb_id`, `tmdb_id`, `snapshot_date`) has a `relationships` test, including `stg_tmdb_movies.imdb_id` → `stg_imdb_movies`, `mart_excluded_movies.imdb_id`, `mart_largest_gaps.imdb_id`, and `snapshot_date` → `stg_snapshot` in `int_movie_comparison` and every mart. | Pass |
@@ -157,7 +158,7 @@ Principle III staging rows are affected, and both pass.
   date (the `snapshot_date()` macro, read from `raw_snapshot_manifest`), not the build's clock, so
   rebuilding a snapshot on a later day gives the same result (SC-007; code review 2026-12-29).
 
-**Gate result**: Passes against v2.2.0 (re-checked 2026-12-28; it passed against v2.1.0 and v2.0.0 before). C1 to C6, A1 and A2 are all settled, and R1 is a risk to
+**Gate result**: Passes against v2.3.0 (re-checked 2026-12-29; it passed against v2.2.0, v2.1.0 and v2.0.0 before). C1 to C6, A1 and A2 are all settled, and R1 is a risk to
 watch, not a conflict. The /speckit-analyze findings of 2026-12-22 are resolved in tasks.md,
 data-model.md and the contracts.
 
