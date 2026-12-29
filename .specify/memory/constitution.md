@@ -1,27 +1,23 @@
 <!--
 Sync Impact Report
-- Version change: 2.1.0 → 2.2.0 (MINOR: Principle III's text-cleaning rule is materially
-  expanded; it now names the characters that count and adds a flag, a reported count and a test
-  for titles. The code already met it on 2026-12-27, so nothing has to change to comply)
+- Version change: 2.2.0 → 2.3.0 (MINOR: Principle I gains one narrow, stated exception to the
+  layer order; every model that met 2.2.0 still meets it, so the change is backward compatible)
 - Modified principles:
-  - III. Explicit Handling of Messy Data (Staging): the one-line rule "`\N` and empty strings
-    MUST become NULL; string fields MUST be trimmed on both sides" becomes an ordered cleaning
-    rule: remove zero-width characters (U+200B to U+200D, U+FEFF); replace control characters
-    (U+0000 to U+001F, including tab, newline and carriage return, and U+007F) and the
-    non-breaking space (U+00A0) with a single space, a run becoming one space; trim both sides;
-    `\N` and empty results become NULL. Title fields that needed the special-character cleaning
-    (not ordinary leading or trailing spaces) MUST be flagged in staging, counted in the
-    data-quality mart, and tested to contain none of those characters after cleaning
+  - I. Layered Models and Naming: "staging reads only from raw" now allows a staging model and
+    its companion model (Principle III) to read one other staging model, only to decide which
+    rows are kept and which are left out. They take no other columns or logic from it, and the
+    reads form no cycle (example: stg_imdb_ratings and stg_imdb_ratings_without_title semi /
+    anti join stg_imdb_movies on imdb_id)
 - Added sections: none
 - Removed sections: none
-- Reason: approved by the user on 2026-12-28. Trimming alone leaves tabs, newlines, zero-width
-  and non-breaking spaces inside names. Implemented on 2026-12-27 in feature
-  001-imdb-tmdb-rating-gap (clean_text macro, title_special_chars_flag, the
-  title_special_characters check in mart_data_quality, the no_control_characters test), but the
-  constitution did not say it
-- Earlier amendments: 2.0.0 → 2.1.0 (2026-12-27) companion staging model for rows that can never
-  be matched; 1.1.0 → 2.0.0 (2026-12-22) raw models carry no data tests; 1.0.0 → 1.1.0
-  (2026-12-21) null staging titles allowed for looked-up records that were not found
+- Reason: approved by the user on 2026-12-29. The code review that day found that both models
+  have read stg_imdb_movies since 2026-12-27. The 2.1.0 companion-model amendment needed this in
+  practice, but Principle I did not allow it. Reading raw_imdb_title_basics instead would repeat
+  the ID cleaning and de-duplication in a second place
+- Earlier amendments: 2.1.0 → 2.2.0 (2026-12-28) explicit text-cleaning rule; 2.0.0 → 2.1.0
+  (2026-12-27) companion staging model for rows that can never be matched; 1.1.0 → 2.0.0
+  (2026-12-22) raw models carry no data tests; 1.0.0 → 1.1.0 (2026-12-21) null staging titles
+  allowed for looked-up records that were not found
 - Follow-up TODOs: none
 -->
 
@@ -36,7 +32,12 @@ The warehouse is a dbt project organized into four layers, each with a fixed mod
 - `raw_` (raw), `stg_` (staging), `int_` (intermediate), `mart_` (marts).
 - Dependencies MUST flow one way: staging reads only from raw; intermediate reads only from
   staging; marts read only from intermediate or staging. No model may read from a layer at or
-  above its own, except intermediate models reading other intermediate models.
+  above its own, except intermediate models reading other intermediate models, and the one
+  staging exception below.
+- A staging model and its companion model (Principle III) MAY read one other staging model,
+  only to decide which rows are kept and which are left out (for example `stg_imdb_ratings` and
+  `stg_imdb_ratings_without_title` join `stg_imdb_movies` on `imdb_id`). They MUST NOT take any
+  other column or logic from it, and these reads MUST NOT form a cycle.
 - Every model MUST have a description, and every column MUST have a description, in its
   `schema.yml`.
 
@@ -157,4 +158,4 @@ The agent also MUST:
 - Compliance is checked at the plan stage (Constitution Check) and again during review of each
   change; `/speckit-analyze` flags conflicts with the constitution as critical.
 
-**Version**: 2.2.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-28
+**Version**: 2.3.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-29
