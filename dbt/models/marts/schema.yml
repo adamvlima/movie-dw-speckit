@@ -88,7 +88,7 @@ models:
         description: True when IMDb has no genre (shown as 'Unknown').
         data_tests: [not_null]
       - name: release_date_invalid_flag
-        description: True when the TMDB release date was invalid or in the future and was set to NULL, so no year mismatch could be checked (FR-015).
+        description: True when the TMDB release date was invalid or after the snapshot date and was set to NULL, so no year mismatch could be checked (FR-015).
         data_tests: [not_null]
       - name: title_special_chars_flag
         description: True when the IMDb or TMDB title had tabs, newlines, other control characters, zero-width characters or non-breaking spaces that staging replaced or removed (FR-015).

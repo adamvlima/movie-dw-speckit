@@ -5,6 +5,7 @@
 --   2. When TMDB returns several movies for one IMDb ID, the TMDB columns come from the one
 --      with the most votes, then the lowest tmdb_id. tmdb_result_count > 1 is reported in
 --      mart_data_quality.
+-- Release dates after the snapshot date (not the build date) are made NULL and flagged.
 -- vote_average is read from the JSON as text and cast to DECIMAL(18,9), so the cast never
 -- rounds before the one-decimal rounding in int_movie_comparison (research R-08).
 
@@ -83,14 +84,14 @@ select
     dated.tmdb_title,
     dated.tmdb_title_special_chars_flag,
     case
-        when dated.release_date_candidate <= current_date then dated.release_date_candidate
+        when dated.release_date_candidate <= {{ snapshot_date() }} then dated.release_date_candidate
     end as tmdb_release_date,
     (
         dated.release_date_text is not null
-        and coalesce(dated.release_date_candidate > current_date, true)
+        and coalesce(dated.release_date_candidate > {{ snapshot_date() }}, true)
     ) as release_date_invalid_flag,
     case
-        when dated.release_date_candidate <= current_date then year(dated.release_date_candidate)
+        when dated.release_date_candidate <= {{ snapshot_date() }} then year(dated.release_date_candidate)
     end as tmdb_release_year,
     case
         when dated.vote_average = 0 and coalesce(dated.tmdb_votes, 0) = 0 then null

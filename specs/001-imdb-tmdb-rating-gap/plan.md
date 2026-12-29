@@ -88,7 +88,7 @@ Principle III staging rows are affected, and both pass.
 | II. Titles not null in staging | IMDb `primary_title` and `original_title` are not null. In `stg_tmdb_movies` the TMDB title is NULL for lookups with no match, but `imdb_id` is never NULL. Allowed by Principle II (amended in v1.1.0, C2). | Pass |
 | II. Dates/ratings not null in marts | The release year may be NULL in staging only. Intermediate excludes movies with no valid year (reason `missing_release_year`), so ratings and year are not null in every mart that depends on them, `mart_largest_gaps` included. `mart_excluded_movies.release_year` may be NULL, because that mart doesn't depend on the year (A1). See C3. | Pass |
 | II. Never weaken tests | Recorded as a rule for implementation. A failing test is fixed in the logic or brought to the user. | Pass |
-| III. Messy data in staging | Every string field goes through the `clean_text` macro in the v2.2.0 order: zero-width characters removed, control characters and the non-breaking space replaced by one space, both sides trimmed, `\N`/empty → NULL. Titles carry `title_special_chars_flag` / `tmdb_title_special_chars_flag`, counted as `title_special_characters` in `mart_data_quality`, and `primary_title`, `original_title` and `tmdb_title` have the `no_control_characters` test. Years outside 1870–current year become NULL and are flagged. TMDB rating 0 with 0 votes → NULL. | Pass |
+| III. Messy data in staging | Every string field goes through the `clean_text` macro in the v2.2.0 order: zero-width characters removed, control characters and the non-breaking space replaced by one space, both sides trimmed, `\N`/empty → NULL. Titles carry `title_special_chars_flag` / `tmdb_title_special_chars_flag`, counted as `title_special_characters` in `mart_data_quality`, and `primary_title`, `original_title` and `tmdb_title` have the `no_control_characters` test. Years outside 1870 to the snapshot's year, and TMDB release dates after the snapshot date, become NULL and are flagged. TMDB rating 0 with 0 votes → NULL. | Pass |
 | III. One row per source ID | Staging removes duplicates with documented rules (C1). Raw keeps every row. IMDb ratings with no title go to the companion model `stg_imdb_ratings_without_title` (constitution v2.1.0), with the split test, the `rating_without_title` count in `mart_data_quality` and the `max_ratings_without_title_share` guard. | Pass after C1; v2.1.0 companion model (2026-12-27) |
 | III. Match on IMDb ID; IMDb wins; flag disagreements | `int_movie_comparison` joins on `imdb_id` only. IMDb title and year win, with `title_mismatch_flag` and `year_mismatch_flag`. | Pass |
 | III. Unmatched rows reported | `mart_excluded_movies` and `mart_reconciliation`. | Pass |
@@ -153,7 +153,9 @@ Principle III staging rows are affected, and both pass.
   (a resumed snapshot keeps that date) and writes it to `manifest.json`
   (contracts/raw-sources.md). By design it can't be in the future,
   and it can't be made NULL because it is the primary key that every mart relates to. Its validity
-  is covered by the `date` type and the PK tests.
+  is covered by the `date` type and the PK tests. Source dates are checked against the snapshot
+  date (the `snapshot_date()` macro, read from `raw_snapshot_manifest`), not the build's clock, so
+  rebuilding a snapshot on a later day gives the same result (SC-007; code review 2026-12-29).
 
 **Gate result**: Passes against v2.2.0 (re-checked 2026-12-28; it passed against v2.1.0 and v2.0.0 before). C1 to C6, A1 and A2 are all settled, and R1 is a risk to
 watch, not a conflict. The /speckit-analyze findings of 2026-12-22 are resolved in tasks.md,

@@ -1,0 +1,19 @@
+unit_tests:
+  - name: tmdb_release_date_checked_against_the_snapshot_date
+    description: >
+      A release date after the snapshot date is invalid (NULL and flagged) however late the build
+      runs, and one on the snapshot date is valid, so rebuilding the same snapshot later gives the
+      same result (constitution III, SC-007).
+    model: stg_tmdb_movies
+    given:
+      - input: ref('raw_tmdb_lookups')
+        rows:
+          - {imdb_id: tt1, attempt_id: a1, fetched_at: '2020-01-01T00:00:00Z', status: found, find_response: '{"movie_results": [{"id": 1}]}', details_responses: '[{"id": 1, "title": "A", "release_date": "2020-01-01", "vote_average": 6.0, "vote_count": 10}]'}
+          - {imdb_id: tt2, attempt_id: a2, fetched_at: '2020-01-01T00:00:00Z', status: found, find_response: '{"movie_results": [{"id": 2}]}', details_responses: '[{"id": 2, "title": "B", "release_date": "2020-01-02", "vote_average": 6.0, "vote_count": 10}]'}
+      - input: ref('raw_snapshot_manifest')
+        rows:
+          - {snapshot_date: '2020-01-01'}
+    expect:
+      rows:
+        - {imdb_id: tt1, tmdb_release_date: 2020-01-01, tmdb_release_year: 2020, release_date_invalid_flag: false}
+        - {imdb_id: tt2, tmdb_release_date: null, tmdb_release_year: null, release_date_invalid_flag: true}

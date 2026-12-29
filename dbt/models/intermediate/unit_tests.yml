@@ -177,6 +177,30 @@ unit_tests:
         - {imdb_id: tt1, exclusion_reason: too_few_tmdb_votes, signed_gap: null}
         - {imdb_id: tt2, exclusion_reason: null, signed_gap: 1.0}
 
+  - name: comparison_missing_tmdb_votes_excluded_at_minimum_0
+    description: >
+      A TMDB match with no vote count is excluded as too_few_tmdb_votes even when the minimum is 0,
+      so no analysed movie has NULL tmdb_votes (FR-013).
+    model: int_movie_comparison
+    overrides:
+      vars: {tmdb_exclude_below_votes: 0}
+    given:
+      - input: ref('int_movie_scope')
+        rows:
+          - {imdb_id: tt1, scope_rank: 1, primary_title: A, original_title: A, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+          - {imdb_id: tt2, scope_rank: 2, primary_title: B, original_title: B, start_year: 2000, imdb_rating: 7.0, imdb_votes: 5000}
+      - input: ref('stg_tmdb_movies')
+        rows:
+          - {imdb_id: tt1, lookup_status: found, tmdb_id: 1, tmdb_rating_raw: 6.0, tmdb_votes: null}
+          - {imdb_id: tt2, lookup_status: found, tmdb_id: 2, tmdb_rating_raw: 6.0, tmdb_votes: 0}
+      - input: ref('stg_snapshot')
+        rows:
+          - {snapshot_date: 2026-12-22}
+    expect:
+      rows:
+        - {imdb_id: tt1, exclusion_reason: too_few_tmdb_votes, signed_gap: null}
+        - {imdb_id: tt2, exclusion_reason: null, signed_gap: 1.0}
+
   - name: comparison_low_votes_flag_at_99_and_100
     description: Movies below tmdb_low_votes_below (default 100) are flagged but kept (FR-012).
     model: int_movie_comparison

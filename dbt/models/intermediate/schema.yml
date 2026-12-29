@@ -132,7 +132,7 @@ models:
       - name: tmdb_result_count
         description: Number of TMDB movie results for the IMDb ID; NULL when there was no successful find call.
       - name: release_date_invalid_flag
-        description: True when the TMDB release date was invalid or in the future; NULL when there was no lookup record.
+        description: True when the TMDB release date was invalid or after the snapshot date; NULL when there was no lookup record.
       - name: exclusion_reason
         description: NULL when analysed; otherwise the first reason that applies, in the fixed order (FR-021).
         data_tests:

@@ -58,7 +58,7 @@ outcome as (
             when lookup_status is null or lookup_status = 'failed' then 'tmdb_lookup_failed'
             when lookup_status = 'not_found' then 'no_tmdb_match'
             when tmdb_rating_raw is null then 'no_tmdb_rating'
-            when coalesce(tmdb_votes, 0) < {{ var('tmdb_exclude_below_votes') }} then 'too_few_tmdb_votes'
+            when tmdb_votes is null or tmdb_votes < {{ var('tmdb_exclude_below_votes') }} then 'too_few_tmdb_votes'
         end as exclusion_reason
     from joined
 

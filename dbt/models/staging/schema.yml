@@ -6,7 +6,7 @@ models:
   - name: stg_imdb_movies
     description: >
       One row per IMDb title of every type, cleaned and typed. '\N' and empty strings become
-      NULL and text is trimmed. Years outside 1870 to the current year become NULL and are
+      NULL and text is trimmed. Years outside 1870 to the snapshot's year become NULL and are
       flagged. Duplicate rule: the IMDb file is unique on tconst; if a duplicate appears, the
       first row in file order is kept. Nothing else is filtered.
     columns:
@@ -25,7 +25,7 @@ models:
       - name: is_adult
         description: True for adult titles; NULL if the raw flag was missing or not 0/1.
       - name: start_year
-        description: Release year; NULL when missing or invalid (before 1870 or after the current year). Nullable in staging.
+        description: Release year; NULL when missing or invalid (before 1870 or after the snapshot's year). Nullable in staging.
       - name: title_special_chars_flag
         description: True when the raw primary or original title contained a tab, newline, other control character, zero-width character or non-breaking space, which clean_text replaced or removed. Ordinary leading or trailing spaces do not set it.
         data_tests: [not_null]
@@ -33,7 +33,7 @@ models:
         description: Number of extra rows with this IMDb ID in the raw file that the first-in-file-order rule dropped (0 when the ID was unique). Summed in mart_data_quality as duplicate_imdb_rows (FR-024).
         data_tests: [not_null, non_negative]
       - name: start_year_invalid_flag
-        description: True when a raw year existed but was invalid (not a number, before 1870 or in the future) and was set to NULL.
+        description: True when a raw year existed but was invalid (not a number, before 1870 or after the snapshot's year) and was set to NULL.
       - name: runtime_minutes
         description: Runtime in minutes; NULL when missing or not a positive number.
       - name: genres_raw
@@ -109,9 +109,9 @@ models:
       - name: tmdb_title_special_chars_flag
         description: True when the raw TMDB title contained a tab, newline, other control character, zero-width character or non-breaking space, which clean_text replaced or removed. NULL unless found (amended Principle II); ordinary leading or trailing spaces do not set it.
       - name: tmdb_release_date
-        description: TMDB release date; NULL if missing, invalid or in the future (see release_date_invalid_flag).
+        description: TMDB release date; NULL if missing, invalid or after the snapshot date (see release_date_invalid_flag).
       - name: release_date_invalid_flag
-        description: True when a raw TMDB date existed but was invalid or in the future and was set to NULL.
+        description: True when a raw TMDB date existed but was invalid or after the snapshot date and was set to NULL.
       - name: tmdb_release_year
         description: Year of tmdb_release_date; used for the year mismatch flag.
       - name: tmdb_rating_raw

@@ -26,7 +26,7 @@ a positive gap means IMDb rates the movie higher.
 | `low_tmdb_votes_flag` | boolean | no | |
 | `title_mismatch_flag`, `year_mismatch_flag` | boolean | no | IMDb value used |
 | `missing_genre_flag` | boolean | no | |
-| `release_date_invalid_flag` | boolean | no | TMDB date invalid or in the future, so no year mismatch was checked |
+| `release_date_invalid_flag` | boolean | no | TMDB date invalid or after the snapshot date, so no year mismatch was checked |
 | `title_special_chars_flag` | boolean | no | a title had special characters that staging replaced or removed |
 | `snapshot_date` | date | no | |
 

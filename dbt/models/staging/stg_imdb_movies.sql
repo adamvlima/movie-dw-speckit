@@ -2,6 +2,7 @@
 -- Duplicate rule: IMDb files are unique on tconst; if a duplicate appears, the first row in
 -- file order is kept (rowid follows file order in the raw table); duplicate_rows_removed records
 -- how many extra rows were dropped for the ID, counted in mart_data_quality (FR-024).
+-- Years outside 1870 to the snapshot's year (not the build's) are made NULL and flagged.
 
 with source as (
 
@@ -51,11 +52,11 @@ select
     duplicate_rows_removed,
     case is_adult_text when '1' then true when '0' then false end as is_adult,
     case
-        when start_year_candidate between 1870 and year(current_date) then start_year_candidate
+        when start_year_candidate between 1870 and year({{ snapshot_date() }}) then start_year_candidate
     end as start_year,
     (
         start_year_text is not null
-        and coalesce(start_year_candidate not between 1870 and year(current_date), true)
+        and coalesce(start_year_candidate not between 1870 and year({{ snapshot_date() }}), true)
     ) as start_year_invalid_flag,
     case when runtime_candidate > 0 then runtime_candidate end as runtime_minutes,
     genres_raw
